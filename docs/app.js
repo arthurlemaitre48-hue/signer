@@ -1,4 +1,5 @@
 import { db, SYSTEMS, TABS, EXT_TO_SYSTEM, getSetting, setSetting, uid } from "./db.js";
+import { sceneSVG } from "./art.js";
 
 /* ------------------------------------------------------------------ icons */
 const I = {
@@ -33,6 +34,7 @@ const GLYPHS = {
   pad: '<svg viewBox="0 0 160 100" fill="currentColor"><path fill-rule="evenodd" d="M40 10h80c22 0 36 18 36 40s-14 40-36 40c-14 0-20-12-30-12H70c-10 0-16 12-30 12C18 90 4 72 4 50s14-40 36-40zM28 44h10V34h10v10h10v10H48v10H38V54H28zm92-12a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm-14 16a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm28 0a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM70 46h8v6h-8zm14 0h8v6h-8z"/></svg>',
   hybrid: '<svg viewBox="0 0 180 100" fill="currentColor"><path fill-rule="evenodd" d="M22 6h18v88H22A18 18 0 0 1 4 76V24A18 18 0 0 1 22 6zm118 0h18a18 18 0 0 1 18 18v52a18 18 0 0 1-18 18h-18zM46 6h88v88H46zm8 10v68h72V16zM22 30a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm136 26a7 7 0 1 1 0 14 7 7 0 0 1 0-14z"/></svg>',
   monitor: '<svg viewBox="0 0 160 130" fill="currentColor"><path fill-rule="evenodd" d="M14 4h132a10 10 0 0 1 10 10v80a10 10 0 0 1-10 10H96l6 16h14v8H44v-8h14l6-16H14A10 10 0 0 1 4 94V14A10 10 0 0 1 14 4zm4 12v74h124V16z"/></svg>',
+  dual: '<svg viewBox="0 0 120 150" fill="currentColor"><path fill-rule="evenodd" d="M12 2h96a10 10 0 0 1 10 10v54H2V12A10 10 0 0 1 12 2zm10 10v46h76V12zM2 76h116v62a10 10 0 0 1-10 10H12A10 10 0 0 1 2 138zm28 10v48h60V86zM10 98h6v-6h6v6h6v6h-6v6h-6v-6h-6zm96-6a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm-8 12a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>',
   book: '<svg viewBox="0 0 120 120" fill="currentColor"><path fill-rule="evenodd" d="M60 22C46 12 26 10 8 14v86c18-4 38-2 52 8 14-10 34-12 52-8V14c-18-4-38-2-52 8zm-6 10v62c-11-6-24-8-36-7V23c12-1 25 1 36 9zm12 0c11-8 24-10 36-9v64c-12-1-25 1-36 7z"/></svg>',
 };
 
@@ -152,17 +154,20 @@ function coverHTML(item) {
   const sys = SYSTEMS[item.system] || {};
   if (item.kind === "add") {
     return `<div class="cover"><div><div class="plus">${I.plus}</div><div class="lbl">${esc(item.name)}</div>
-      <div class="sub">${item.appTab ? "Open an app, a website or an iOS Shortcut from here" : "Pick .gb .gbc .gba .nes .sfc or .zip files from the Files app"}</div></div></div>`;
+      <div class="sub">${item.appTab ? "Open an app, a website or an iOS Shortcut from here" : "Pick .gb .gbc .gba .nds .nes .sfc or .zip files from the Files app"}</div></div></div>`;
   }
   const { g1, g2 } = colorsFor(item);
   const custom = state.covers.get(item.id);
   let imgs = "", cls = "";
   if (custom) { imgs = `<img class="fg" src="${custom}" alt="">`; cls = "art photo"; }
   else if (item.coverUrl) { imgs = `<img class="bg" src="${esc(item.coverUrl)}" alt="" loading="lazy"><img class="fg" src="${esc(item.coverUrl)}" alt="" loading="lazy" data-fallback="1">`; cls = "art"; }
-  const glyph = GLYPHS[item.kind === "guide" ? "book" : sys.glyph] || GLYPHS.pad;
-  return `<div class="cover ${cls}" style="--g1:${g1};--g2:${g2}">
+  // Guides keep the simple style; games and shortcuts get a generated scene underneath any box art.
+  const art = item.kind === "guide"
+    ? `<div class="glyph">${GLYPHS.book}</div>`
+    : sceneSVG(item.id + "|" + item.name, sys.accent ? hexToHue(sys.accent) : 230, hash(item.name + "|" + item.system));
+  return `<div class="cover ${cls} ${item.kind === "guide" ? "" : "scenic"}" style="--g1:${g1};--g2:${g2}">
+    ${art}<div class="shine"></div><div class="scrim"></div>${imgs}
     <span class="sys">${esc(item.kind === "guide" ? "GUIDE" : sys.short || "")}</span>
-    <div class="glyph">${glyph}</div><div class="shine"></div>${imgs}
     <div class="ttl">${esc(item.name)}</div></div>`;
 }
 
@@ -205,15 +210,28 @@ function renderCarousel(keepId) {
 
 function renderLibrary() {
   const q = $("#searchInput").value.trim().toLowerCase();
-  const all = [...state.games].sort((a, b) => a.name.localeCompare(b.name));
-  const list = all.filter(g => !q || g.name.toLowerCase().includes(q) || (SYSTEMS[g.system]?.label || "").toLowerCase().includes(q));
-  $("#grid").innerHTML = list.length ? list.map(g => `
+  const list = [...state.games]
+    .filter(g => !q || g.name.toLowerCase().includes(q) || (SYSTEMS[g.system]?.label || "").toLowerCase().includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (!list.length) {
+    $("#grid").innerHTML = `<p class="empty-note">${state.games.length ? "No matches." : "Your library is empty.<br>Tap <b>+</b> to add your games."}</p>`;
+    return;
+  }
+  const recent = q ? [] : [...state.games].filter(g => g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 8);
+  const item = g => `
     <button class="gitem" data-id="${esc(g.id)}">
       <div class="art">${coverHTML(g)}</div>
       <div class="nm">${esc(g.name)}</div>
-      <div class="sb">${esc(SYSTEMS[g.system]?.label || "")}</div>
-    </button>`).join("")
-    : `<p class="empty-note">${state.games.length ? "No matches." : "Your library is empty.<br>Tap <b>+</b> to add your games."}</p>`;
+      <div class="sb">${esc(g.kind === "link" ? hostOf(g.url) : ago(g.lastPlayed))}</div>
+    </button>`;
+  let html = "";
+  if (recent.length) html += `<section class="shelf"><h4>Recently played</h4><div class="row-scroll">${recent.map(item).join("")}</div></section>`;
+  for (const [id, sys] of Object.entries(SYSTEMS)) {
+    const games = list.filter(g => g.system === id);
+    if (!games.length) continue;
+    html += `<section class="shelf"><h4><span class="dot" style="background:${sys.accent}"></span>${esc(sys.label)}<span class="n">${games.length}</span></h4><div class="capsules">${games.map(item).join("")}</div></section>`;
+  }
+  $("#grid").innerHTML = html;
 }
 
 function setAccent(color) { document.documentElement.style.setProperty("--accent", color); }
@@ -431,7 +449,7 @@ function openAdd() {
     <h3>Add to your hub</h3>
     <p class="lead">Games you import stay on this phone. Only use games you own or free homebrew.</p>
     <div class="list">
-      ${row("import", I.folder, "Import game files", "Game Boy, GBC, GBA, NES, SNES · .zip works too")}
+      ${row("import", I.folder, "Import game files", "Game Boy, GBC, GBA, DS, NES, SNES · .zip works too")}
       ${row("shortcut", I.link, "Add an app or website shortcut", "Delta, MeloNX, cloud gaming, any link or iOS Shortcut")}
     </div>`);
   sheet.querySelector('[data-act="import"]').onclick = () => { closeSheet(); $("#filePicker").click(); };
@@ -519,7 +537,8 @@ function openOptions(it) {
   const sys = SYSTEMS[it.system];
   const rows = [row("rename", I.pencil, "Rename")];
   if (it.kind === "link") rows.push(row("edit", I.link, "Edit shortcut", esc(it.url)));
-  rows.push(row("cover", I.image, "Choose cover from Photos", "Screenshots, box art you saved, anything"));
+  rows.push(row("web", I.search, "Find a cover online", "Opens an image search. Long-press one, then Save to Photos"));
+  rows.push(row("cover", I.image, "Choose cover from Photos", "Box art you saved, screenshots, anything"));
   if (it.kind === "rom" && sys?.thumbs) rows.push(row("art", I.wand, "Find box art again", "Matches by file name"));
   if (state.covers.has(it.id) || it.coverUrl) rows.push(row("plain", I.swap, "Use the generated cover"));
   if (it.kind === "rom") rows.push(row("system", I.swap, "Change system", sys?.label));
@@ -530,6 +549,12 @@ function openOptions(it) {
   on("rename", () => formSheet("Rename", "Name", it.name, async v => { it.name = v; await db.put("games", it); refresh(it.id); }));
   on("edit", () => openShortcutForm(it.system, it));
   on("cover", () => { coverTarget = it; closeSheet(); $("#coverPicker").click(); });
+  on("web", () => {
+    const what = it.system === "pc" ? "game cover art" : `${sys?.label || ""} box art`;
+    window.open("https://www.google.com/search?tbm=isch&q=" + encodeURIComponent(`${it.name} ${what}`), "_blank", "noopener");
+    closeSheet();
+    toast("Save an image, then pick “Choose cover from Photos”");
+  });
   on("art", async () => { closeSheet(); it.coverTried = false; it.coverUrl = null; await db.put("games", it); toast("Looking for box art…"); findArt(it, true); });
   on("plain", async () => { await db.del("covers", it.id); it.coverUrl = null; it.coverTried = true; await db.put("games", it); closeSheet(); refresh(it.id); });
   on("system", () => {
@@ -698,12 +723,13 @@ function openGuide(section) {
     <details ${section === "install" ? "open" : ""} data-g="install"><summary>Put Game Hub on your Home Screen<span class="tag ok">EASY</span></summary><div class="body">
       <ol><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b>, then <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Game Hub from the new icon. It runs full screen, with no browser bars.</li></ol>
       Your games and saves are kept in the Home Screen app. Keep a copy of your game files in the Files app as a backup.</div></details>
-    <details ${section === "retro" ? "open" : ""} data-g="retro"><summary>Game Boy, GBA, NES, SNES<span class="tag ok">WORKS HERE</span></summary><div class="body">
-      <ul><li>Tap <b>+</b>, then <b>Import game files</b>, and pick <code>.gb .gbc .gba .nes .sfc .smc</code> or <code>.zip</code> files from the Files app.</li>
+    <details ${section === "retro" ? "open" : ""} data-g="retro"><summary>Game Boy, GBA, DS, NES, SNES<span class="tag ok">WORKS HERE</span></summary><div class="body">
+      <ul><li>Tap <b>+</b>, then <b>Import game files</b>, and pick <code>.gb .gbc .gba .nds .nes .sfc .smc</code> or <code>.zip</code> files from the Files app.</li>
       <li>Only use games you dumped from cartridges you own, or free homebrew games (itch.io has lots).</li>
       <li>In-game saves are stored automatically. The emulator's bottom menu also has <b>save states</b>.</li>
       <li><b>Controllers:</b> pair an Xbox, PlayStation or MFi controller in iPhone Settings, then Bluetooth. It works in the menu and in games. Hold <b>Select + Start</b> to return to the hub.</li>
-      <li><b>Automatic box art:</b> name files the No-Intro way, e.g. <code>Pokemon - Emerald Version (USA, Europe).gba</code>.</li></ul></div></details>
+      <li><b>DS</b> games are heavier: newer iPhones play most of them well. Touch the bottom screen to use the stylus.</li>
+      <li><b>Covers:</b> name files the No-Intro way (e.g. <code>Pokemon - Emerald Version (USA, Europe).gba</code>) and the real box art appears automatically. Otherwise every game gets its own generated artwork. To use any image, open a game's <b>⋯</b> menu, tap <b>Find a cover online</b>, save an image, then tap <b>Choose cover from Photos</b>.</li></ul></div></details>
     <details ${section === "apps" ? "open" : ""} data-g="apps"><summary>Use emulator apps from the hub<span class="tag ok">OPTIONAL</span></summary><div class="body">
       Apps like <b>Delta</b> (free on the App Store, covers GB/GBC/GBA/NES/SNES/N64/DS) or <b>Manic EMU</b> (adds 3DS and PSP) can live in your hub too:
       <ol><li>In Delta, share a game and copy its link.</li><li>In Game Hub, tap <b>+</b>, then <b>Add an app or website shortcut</b>, then <b>App link</b>, and paste it.</li></ol>

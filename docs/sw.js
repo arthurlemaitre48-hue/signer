@@ -1,5 +1,5 @@
 // Game Hub service worker: makes the hub and the emulator work offline.
-const VERSION = "gamehub-v1";
+const VERSION = "gamehub-v2";
 const SHELL = [
   "./", "index.html", "app.css", "app.js", "db.js", "play.html", "manifest.webmanifest",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
@@ -7,6 +7,8 @@ const SHELL = [
   "emulatorjs/compression/extract7z.js", "emulatorjs/compression/extractzip.js",
   // Default (WebGL1) cores, so every system works offline right after install.
   ...["gambatte", "mgba", "fceumm", "snes9x"].flatMap(c => [`emulatorjs/cores/reports/${c}.json`, `emulatorjs/cores/${c}-legacy-wasm.data`]),
+  "emulatorjs/cores/reports/melonds.json", "emulatorjs/cores/melonds-wasm.data",   // DS defaults to WebGL2
+  "art.js",
 ];
 
 self.addEventListener("install", e => {
