@@ -484,6 +484,7 @@ async function play(game) {
   await db.put("games", game);
   player.classList.add("open");
   $("#homePill").innerHTML = `${I.back}<span>Accueil</span>`;
+  player.classList.remove("pad");
   frame.src = (game.system === "dos" ? "dos.html" : "play.html") + "?id=" + encodeURIComponent(game.id);
   stopPad();
 }
@@ -511,6 +512,7 @@ $("#homePill").addEventListener("click", () => {
 window.addEventListener("message", e => {
   if (e.origin !== location.origin || !e.data) return;
   if (e.data.type === "gamehub:home") closePlayer();
+  if (e.data.type === "gamehub:padmode") player.classList.toggle("pad", !!e.data.on);
 });
 
 /** Opens a native app by its URL scheme. If iOS doesn't switch apps, offer the install guide. */

@@ -14,7 +14,42 @@
   /* Theme EmulatorJS so it blends with the hub */
   #game .ejs_start_button { font-family: inherit !important; font-weight: 700 !important; letter-spacing: .02em; border-radius: 999px !important; padding: 14px 30px !important; box-shadow: 0 10px 40px -8px var(--hub-accent, #7c8bff) !important; }
   #game .ejs_menu_bar { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); background: rgba(10,12,18,.72) !important; border-radius: 18px 18px 0 0; }
-  #game .ejs_virtualGamepad_parent { opacity: .9; }
+  /* On-screen controls: bigger, glassy buttons */
+  #game .ejs_virtualGamepad_button {
+    font-family: inherit !important; font-weight: 750 !important; color: #fff !important;
+    background: rgba(255,255,255,.13) !important; border: 1.5px solid rgba(255,255,255,.38) !important;
+    box-shadow: 0 6px 18px -6px rgba(0,0,0,.6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    transition: transform .08s ease, background .08s ease !important;
+  }
+  #game .ejs_virtualGamepad_button_down { background: color-mix(in srgb, var(--hub-accent, #7c8bff) 70%, transparent) !important; transform: scale(.92); }
+  #game .ejs_dpad_main { opacity: .85 !important; }
+  /* N64: room for a big analog stick and a full right-hand cluster */
+  body.sys-n64 #game .ejs_virtualGamepad_left { width: 190px; height: 190px; left: 6px; bottom: 34px; }
+  body.sys-n64 #game .ejs_virtualGamepad_right { width: 210px; height: 210px; right: 6px; bottom: 30px; }
+  body.sys-n64 #game .ejs_virtualGamepad_left > div { position: absolute; inset: 0; }
+  body.sys-n64 #game .ejs_virtualGamepad_top { bottom: 300px; }
+  /* where the analog stick is: a soft ring (the stick itself appears under your thumb) */
+  body.sys-n64 #game .b_stick::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 136px; height: 136px; margin: -68px 0 0 -68px; border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,.3); background: radial-gradient(circle, rgba(255,255,255,.14) 0 22%, rgba(255,255,255,.04) 23% 100%);
+    pointer-events: none;
+  }
+  body.sys-n64 #game .b_a { width: 66px !important; height: 66px !important; line-height: 66px !important; font-size: 28px !important; }
+  body.sys-n64 #game .b_b { width: 56px !important; height: 56px !important; line-height: 56px !important; font-size: 24px !important; }
+  body.sys-n64 #game .b_z { width: 48px !important; height: 48px !important; line-height: 48px !important; font-size: 20px !important; }
+  body.sys-n64 #game .b_cu, body.sys-n64 #game .b_cd, body.sys-n64 #game .b_cl, body.sys-n64 #game .b_cr {
+    width: 40px !important; height: 40px !important; line-height: 40px !important; font-size: 15px !important;
+    background: rgba(255, 214, 10, .16) !important; border-color: rgba(255, 214, 10, .55) !important;
+  }
+  /* Controller in use: hide every on-screen control so the game gets the whole screen */
+  body.pad-mode #game .ejs_virtualGamepad_parent,
+  body.pad-mode #game .ejs_virtualGamepad_open,
+  body.pad-mode #game .ejs_menu_bar { display: none !important; }
+  /* Portrait: the emulator draws the picture at the top of its area, so the area itself is
+     sized to the picture and centred on screen (--ar = height / width of the console's screen). */
+  @media (orientation: portrait) {
+    body.pad-mode #wrap { top: 50%; bottom: auto; height: min(calc(100vw * var(--ar, .75)), 100vh); transform: translateY(-50%); }
+  }
 </style>
 </head>
 <body>
@@ -31,6 +66,37 @@ const show = (title, text) => { msg.innerHTML = `<strong>${title}</strong><span>
 function tellParent(type, extra) {
   try { parent.postMessage(Object.assign({ type: "gamehub:" + type, id }, extra || {}), location.origin); } catch {}
 }
+
+// Custom touch layouts (positions are in px inside EmulatorJS's left/right/top/center areas).
+// N64 analog values: 16-19 = stick, 20-23 = C buttons; buttons: A 0, B 1, Start 3, L 10, R 11, Z 12.
+const LAYOUTS = {
+  n64: [
+    { type: "zone", id: "stick", location: "left", left: "50%", top: "50%", joystickInput: true, inputValues: [16, 17, 18, 19], mode: "semi", size: 130, catchDistance: 110, color: "white" },
+    { type: "button", text: "A", id: "a", location: "right", left: 118, top: 118, input_value: 0, bold: true },
+    { type: "button", text: "B", id: "b", location: "right", left: 46, top: 92, input_value: 1, bold: true },
+    { type: "button", text: "Z", id: "z", location: "right", left: 22, top: 158, input_value: 12, bold: true },
+    { type: "button", text: "▲", id: "cu", location: "right", left: 133, top: -2, input_value: 23, joystickInput: true },
+    { type: "button", text: "◀", id: "cl", location: "right", left: 95, top: 36, input_value: 21, joystickInput: true },
+    { type: "button", text: "▶", id: "cr", location: "right", left: 171, top: 36, input_value: 20, joystickInput: true },
+    { type: "button", text: "▼", id: "cd", location: "right", left: 133, top: 74, input_value: 22, joystickInput: true },
+    { type: "button", text: "L", id: "l", location: "top", left: 12, top: -20, input_value: 10, bold: true, block: true },
+    { type: "button", text: "R", id: "r", location: "top", right: 12, top: -20, input_value: 11, bold: true, block: true },
+    { type: "button", text: "Start", id: "start", location: "center", left: 30, top: -232, fontSize: 15, input_value: 3, block: true },
+  ],
+};
+
+/* ---------- controller mode: on-screen controls disappear while a controller is used ---------- */
+let padMode = false;
+function setPadMode(on, force) {
+  if (on === padMode && !force) return;
+  padMode = on;
+  document.body.classList.toggle("pad-mode", on);
+  tellParent("padmode", { on });
+  // Let the emulator pick up its new size.
+  requestAnimationFrame(() => { window.dispatchEvent(new Event("resize")); try { window.EJS_emulator && window.EJS_emulator.handleResize(); } catch {} });
+}
+// Touching the screen brings the on-screen controls back.
+document.addEventListener("touchstart", () => setPadMode(false), { capture: true, passive: true });
 
 async function boot() {
   const game = id && await db.get("games", id);
@@ -61,7 +127,11 @@ async function boot() {
   // The disc button only matters for multi-disc PlayStation games.
   window.EJS_Buttons = { netplay: false, cacheManager: false, screenRecord: false, exitEmulation: false, diskButton: sys.core === "psx" };
   window.EJS_defaultOptions = { "save-save-interval": "30" };
-  window.EJS_onGameStart = () => tellParent("started");
+  window.EJS_onGameStart = () => { tellParent("started"); if (padMode) setPadMode(true, true); };
+  document.body.classList.add("sys-" + sys.core);
+  const AR = { gb: 0.9, gba: 2 / 3, nds: 1.5, nes: 0.75, snes: 0.75, n64: 0.75, psx: 0.75 };
+  document.documentElement.style.setProperty("--ar", AR[sys.core] || 0.75);
+  if (LAYOUTS[sys.core]) window.EJS_VirtualGamepadSettings = LAYOUTS[sys.core];
 
   const s = document.createElement("script");
   s.src = "emulatorjs/loader.js";
@@ -80,12 +150,17 @@ window.gamehubFlushSaves = flushSaves;
 document.addEventListener("visibilitychange", () => { if (document.hidden) flushSaves(); });
 window.addEventListener("pagehide", flushSaves);
 
-// Controller shortcut: hold SELECT + START for ~1s to go back to the hub.
+// Controller: any input switches to controller mode; hold SELECT + START for ~1s to go back to the hub.
 let comboSince = 0;
 function pollPads() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  let held = false;
-  for (const p of pads) if (p && p.buttons[8] && p.buttons[9] && p.buttons[8].pressed && p.buttons[9].pressed) held = true;
+  let held = false, used = false;
+  for (const p of pads) {
+    if (!p) continue;
+    if (p.buttons[8] && p.buttons[9] && p.buttons[8].pressed && p.buttons[9].pressed) held = true;
+    if (p.buttons.some(b => b && b.pressed) || p.axes.some(a => Math.abs(a) > 0.5)) used = true;
+  }
+  if (used && !padMode) setPadMode(true);
   if (held) {
     if (!comboSince) comboSince = performance.now();
     else if (performance.now() - comboSince > 900) { comboSince = 0; flushSaves(); tellParent("home"); }
@@ -93,6 +168,7 @@ function pollPads() {
   requestAnimationFrame(pollPads);
 }
 requestAnimationFrame(pollPads);
+window.addEventListener("gamepadconnected", () => setPadMode(true));
 
 boot().catch(err => { console.error(err); show("Une erreur s'est produite", String(err && err.message || err)); });
 </script>

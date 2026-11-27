@@ -29,6 +29,10 @@
   #msg strong { font-size: 20px; }
   #msg span { color: rgba(255,255,255,.7); font-size: 15px; line-height: 1.4; max-width: 340px; }
   #msg .go { padding: 0 34px; border-radius: 999px; background: #fff; color: #000; border: 0; font-size: 17px; height: 54px; box-shadow: 0 12px 40px -10px var(--accent); }
+  /* Controller in use: on-screen keys disappear and the picture takes the whole screen */
+  body.pad-mode #pad { display: none; }
+  body.pad-mode #app { padding-top: var(--safe-t); }
+  body.pad-mode #stage { align-items: center; }
   @media (orientation: landscape) {
     #app { padding-top: var(--safe-t); flex-direction: row; }
     #stage { align-items: center; order: 2; }
@@ -208,9 +212,18 @@ kbd.addEventListener("input", () => {
 // Controllers: D-pad / stick = arrows, A = Enter, B = Esc, X = Ctrl, Y = Space, L = Alt, R = Shift.
 // Hold Select + Start to go back to the hub.
 const PAD = [[0, 257], [1, 256], [2, 341], [3, 32], [4, 342], [5, 340], [12, 265], [13, 264], [14, 263], [15, 262]];
-let comboSince = 0;
+let comboSince = 0, padMode = false;
+function setPadMode(on) {
+  if (on === padMode) return;
+  padMode = on;
+  document.body.classList.toggle("pad-mode", on);
+  try { parent.postMessage({ type: "gamehub:padmode", id, on }, location.origin); } catch {}
+}
+document.addEventListener("touchstart", () => setPadMode(false), { capture: true, passive: true });
+window.addEventListener("gamepadconnected", () => setPadMode(true));
 function pollPads() {
   const p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean);
+  if (p && (p.buttons.some(b => b && b.pressed) || p.axes.some(a => Math.abs(a) > 0.5))) setPadMode(true);
   if (p && ci) {
     const pressed = i => !!(p.buttons[i] && p.buttons[i].pressed);
     for (const [btn, code] of PAD) key(code, pressed(btn) ||

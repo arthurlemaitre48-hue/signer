@@ -422,6 +422,7 @@ svg { display: block; }
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); opacity: .8;
 }
 .home-pill svg { width: 15px; height: 15px; }
+.player.pad .home-pill { opacity: 0; pointer-events: none; }   /* controller in use: Select + Start goes back */
 
 /* ---------- toast + install hint ---------- */
 .toast {
