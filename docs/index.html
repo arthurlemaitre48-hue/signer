@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Game Hub">
+<meta name="theme-color" content="#06070b">
+<meta name="description" content="A clean, console-style game launcher for your phone. Play Game Boy, GBA, NES and SNES games in the browser and launch your other game apps from one menu.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>Game Hub</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="ambient" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<main id="home">
+  <header class="top">
+    <div class="clock" aria-live="off"><span id="time">--:--</span><span id="date"></span></div>
+    <div class="top-actions">
+      <button class="icon-btn land-only" id="btnAddTop" aria-label="Add games"></button>
+      <button class="icon-btn land-only" id="btnGuideTop" aria-label="Guide"></button>
+      <button class="icon-btn" id="btnLibrary" aria-label="Search library"></button>
+      <button class="icon-btn" id="btnSettings" aria-label="Settings"></button>
+    </div>
+  </header>
+  <p class="greeting" id="greeting"></p>
+  <div class="install hidden" id="install">
+    <span id="installIcon"></span>
+    <span>Install it: tap <b>Share</b>, then <b>Add to Home Screen</b>. It opens full screen like a real app.</span>
+    <button class="x" id="installClose" aria-label="Dismiss">✕</button>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Systems"></nav>
+  <section class="stage">
+    <div class="carousel" id="carousel" role="listbox" aria-label="Games"></div>
+  </section>
+  <section class="details" id="details" aria-live="polite">
+    <div class="meta" id="meta"></div>
+    <h1 id="title"></h1>
+    <div class="actions">
+      <button class="btn-play" id="btnPlay"></button>
+      <button class="btn-round" id="btnMore" aria-label="Options"></button>
+    </div>
+  </section>
+</main>
+
+<nav class="dock" id="dock" aria-label="Main">
+  <button class="on" data-dock="home" aria-label="Home"></button>
+  <button data-dock="library" aria-label="Library"></button>
+  <button class="add" data-dock="add" aria-label="Add games"></button>
+  <button data-dock="guide" aria-label="Guide"></button>
+</nav>
+
+<section class="view" id="library" aria-label="Library">
+  <h2>Library</h2>
+  <label class="search"><span id="searchIcon"></span><input id="searchInput" type="search" placeholder="Search your games" autocomplete="off"></label>
+  <div class="grid" id="grid"></div>
+</section>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+
+<div class="player" id="player">
+  <iframe id="frame" title="Game" allow="autoplay; fullscreen; gamepad" src="about:blank"></iframe>
+  <button class="home-pill" id="homePill"></button>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="filePicker" multiple hidden>
+<input type="file" id="coverPicker" accept="image/*" hidden>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

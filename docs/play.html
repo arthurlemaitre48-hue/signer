@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Playing · Game Hub</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; color: #fff; }
+  #wrap { position: absolute; inset: env(safe-area-inset-top) 0 0 0; }
+  #game { width: 100%; height: 100%; }
+  #msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; font-size: 15px; color: rgba(255,255,255,.7); pointer-events: none; }
+  #msg strong { color: #fff; font-size: 18px; }
+  /* Theme EmulatorJS so it blends with the hub */
+  #game .ejs_start_button { font-family: inherit !important; font-weight: 700 !important; letter-spacing: .02em; border-radius: 999px !important; padding: 14px 30px !important; box-shadow: 0 10px 40px -8px var(--hub-accent, #7c8bff) !important; }
+  #game .ejs_menu_bar { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); background: rgba(10,12,18,.72) !important; border-radius: 18px 18px 0 0; }
+  #game .ejs_virtualGamepad_parent { opacity: .9; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="game"></div></div>
+<div id="msg"></div>
+<script type="module">
+import { db, SYSTEMS } from "./db.js";
+
+const params = new URLSearchParams(location.search);
+const id = params.get("id");
+const msg = document.getElementById("msg");
+const show = (title, text) => { msg.innerHTML = `<strong>${title}</strong><span>${text || ""}</span>`; };
+
+function tellParent(type, extra) {
+  try { parent.postMessage(Object.assign({ type: "gamehub:" + type, id }, extra || {}), location.origin); } catch {}
+}
+
+async function boot() {
+  const game = id && await db.get("games", id);
+  const rom = id && await db.get("roms", id);
+  if (!game || !rom) { show("Game not found", "Go back and import it again."); tellParent("error"); return; }
+  const sys = SYSTEMS[game.system];
+  if (!sys || !sys.core) { show("Can't play this here", "This system isn't supported in the browser."); return; }
+
+  document.documentElement.style.setProperty("--hub-accent", sys.accent);
+  document.title = game.name + " · Game Hub";
+
+  // EmulatorJS configuration (https://emulatorjs.org/docs/options)
+  window.EJS_player = "#game";
+  window.EJS_core = sys.core;
+  window.EJS_pathtodata = "emulatorjs/";
+  window.EJS_gameUrl = new File([rom.blob], game.fileName || (game.name + "." + sys.exts[0]));
+  window.EJS_gameName = (game.fileName || game.name).replace(/\.[^.]+$/, "");
+  window.EJS_color = sys.accent;
+  window.EJS_backgroundColor = "#000000";
+  window.EJS_startOnLoaded = false;          // a tap on "Play" unlocks sound on iPhone
+  window.EJS_startButtonName = "Tap to play";
+  window.EJS_language = "en-US";
+  window.EJS_disableAutoLang = false;
+  window.EJS_threads = false;
+  window.EJS_Buttons = { netplay: false, cacheManager: false, screenRecord: false, exitEmulation: false, diskButton: false };
+  window.EJS_defaultOptions = { "save-save-interval": "30" };
+  window.EJS_onGameStart = () => tellParent("started");
+
+  const s = document.createElement("script");
+  s.src = "emulatorjs/loader.js";
+  s.onerror = () => show("Couldn't load the emulator", "Check your connection and try again.");
+  document.body.appendChild(s);
+}
+
+// Flush in-game saves whenever the app goes to the background (iOS can kill it at any time).
+function flushSaves() {
+  try {
+    const e = window.EJS_emulator;
+    if (e && e.started && e.gameManager) e.gameManager.saveSaveFiles();
+  } catch {}
+}
+window.gamehubFlushSaves = flushSaves;
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushSaves(); });
+window.addEventListener("pagehide", flushSaves);
+
+// Controller shortcut: hold SELECT + START for ~1s to go back to the hub.
+let comboSince = 0;
+function pollPads() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let held = false;
+  for (const p of pads) if (p && p.buttons[8] && p.buttons[9] && p.buttons[8].pressed && p.buttons[9].pressed) held = true;
+  if (held) {
+    if (!comboSince) comboSince = performance.now();
+    else if (performance.now() - comboSince > 900) { comboSince = 0; flushSaves(); tellParent("home"); }
+  } else comboSince = 0;
+  requestAnimationFrame(pollPads);
+}
+requestAnimationFrame(pollPads);
+
+boot().catch(err => { console.error(err); show("Something went wrong", String(err && err.message || err)); });
+</script>
+</body>
+</html>

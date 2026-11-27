@@ -1,0 +1,58 @@
+// Game Hub service worker: makes the hub and the emulator work offline.
+const VERSION = "gamehub-v1";
+const SHELL = [
+  "./", "index.html", "app.css", "app.js", "db.js", "play.html", "manifest.webmanifest",
+  "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
+  "emulatorjs/loader.js", "emulatorjs/emulator.min.js", "emulatorjs/emulator.min.css",
+  "emulatorjs/compression/extract7z.js", "emulatorjs/compression/extractzip.js",
+  // Default (WebGL1) cores, so every system works offline right after install.
+  ...["gambatte", "mgba", "fceumm", "snes9x"].flatMap(c => [`emulatorjs/cores/reports/${c}.json`, `emulatorjs/cores/${c}-legacy-wasm.data`]),
+];
+
+self.addEventListener("install", e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", e => {
+  e.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== "gamehub-art").map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener("fetch", e => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+
+  // Box art: cache forever once seen.
+  if (url.hostname === "thumbnails.libretro.com") {
+    e.respondWith(caches.open("gamehub-art").then(async c => {
+      const hit = await c.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok || res.type === "opaque") c.put(req, res.clone());
+      return res;
+    }));
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
+
+  // Emulator engine + cores: cache first (they never change for a given version).
+  if (url.pathname.includes("/emulatorjs/")) {
+    e.respondWith(caches.open(VERSION).then(async c => {
+      const hit = await c.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) c.put(req, res.clone());
+      return res;
+    }));
+    return;
+  }
+
+  // App shell: network first so updates show up, cache when offline.
+  const key = url.origin + url.pathname;   // play.html?id=… is cached once, not per game
+  e.respondWith(fetch(req).then(res => {
+    if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(key, copy)); }
+    return res;
+  }).catch(() => caches.match(key).then(hit => hit || caches.match(req, { ignoreSearch: true }))));
+});
