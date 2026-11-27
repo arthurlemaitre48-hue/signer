@@ -356,13 +356,36 @@ const EXT_LAUNCH = {
 };
 const GC_EXTS = ["rvz", "gcm", "ciso", "gcz", "nkit"];
 
+/** Apps opened through an iOS Shortcut: the first time, help the player create it. */
+async function launchViaShortcut(app) {
+  if (await getSetting("shortcut:" + app.viaShortcut, false)) return openApp(app);
+  openShortcutSetup(app);
+}
+
+function openShortcutSetup(app) {
+  sound("select");
+  openSheet(`<h3>Raccourci « ${esc(app.viaShortcut)} »</h3>
+    <p class="lead">Game Hub ouvre ${esc(app.name)} grâce à un raccourci iOS. Il faut le créer une seule fois (30 secondes) :</p>
+    <ol class="steps">
+      <li>Appuie sur <b>Créer le raccourci</b> ci-dessous : l'app <b>Raccourcis</b> s'ouvre sur un nouveau raccourci.</li>
+      <li>Appuie sur <b>Ajouter une action</b>, cherche <b>Ouvrir l'app</b> et choisis-la.</li>
+      <li>Appuie sur le mot <b>App</b> et choisis <b>${esc(app.name)}</b>.</li>
+      <li>En haut, appuie sur le nom du raccourci, choisis <b>Renommer</b> et écris exactement <b>${esc(app.viaShortcut)}</b>. Puis <b>OK</b>.</li>
+      <li>Reviens dans Game Hub et appuie sur <b>C'est fait</b>.</li>
+    </ol>
+    <button class="btn-wide" id="scCreate">Créer le raccourci</button>
+    <button class="btn-wide ghost" id="scDone" style="margin-top:10px">C'est fait, ouvrir ${esc(app.name)}</button>`);
+  $("#scCreate").onclick = () => { location.href = "shortcuts://create-shortcut"; };
+  $("#scDone").onclick = async () => { await setSetting("shortcut:" + app.viaShortcut, true); closeSheet(); openApp(app); };
+}
+
 /** The main action: play a game, open a link or app, or add games. */
 function activate(it) {
   if (!it) return;
   if (it.kind === "rom") return play(it);
   if (it.kind === "link") return openLink(it);
-  if (it.kind === "app") return openApp(it);
-  if (it.kind === "ext") { it.lastPlayed = Date.now(); it.plays = (it.plays || 0) + 1; db.put("games", it); return openApp(EXT_LAUNCH[it.system]); }
+  if (it.kind === "app") return it.viaShortcut ? launchViaShortcut(it) : openApp(it);
+  if (it.kind === "ext") { it.lastPlayed = Date.now(); it.plays = (it.plays || 0) + 1; db.put("games", it); return launchViaShortcut(EXT_LAUNCH[it.system]); }
   if (it.kind === "add") return it.system === "gc" ? pickGameCube() : it.appTab ? openShortcutForm(it.system) : openAdd();
 }
 
@@ -449,7 +472,8 @@ function openGame(it) {
       </div>
       ${shots.length ? `<h4>Captures d'écran</h4><div class="gp-shots">${shots.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>` : ""}
       ${it.kind === "app" ? `<button class="btn-wide ghost" data-gp="guide">Comment installer ${esc(it.name)}</button>` : ""}
-      ${it.kind === "ext" ? `<button class="btn-wide ghost" data-gp="guide">Comment installer ${esc(EXT_LAUNCH[it.system]?.name || "l'app")}</button>` : ""}
+      ${it.kind === "ext" ? `<button class="btn-wide ghost" data-gp="shortcut">Créer le raccourci ${esc(EXT_LAUNCH[it.system]?.viaShortcut || "")}</button>
+        <button class="btn-wide ghost" data-gp="guide" style="margin-top:10px">Comment installer ${esc(EXT_LAUNCH[it.system]?.name || "l'app")}</button>` : ""}
       <h4>Infos</h4>
       <dl class="gp-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
     </div>`;
@@ -472,6 +496,7 @@ gpage.addEventListener("click", e => {
   if (act === "play") activate(it);
   if (act === "more") openOptions(it);
   if (act === "guide") openGuide(it.guide || EXT_LAUNCH[it.system]?.guide);
+  if (act === "shortcut") openShortcutSetup(EXT_LAUNCH[it.system] || it);
 });
 // Pictures that fail to load just disappear.
 gpage.addEventListener("error", e => { if (e.target.tagName === "IMG" && !e.target.closest(".cover")) e.target.remove(); }, true);
@@ -545,6 +570,7 @@ function openApp(it) {
         ${row("again", I.play, "Réessayer", "Ouvre " + esc(it.url))}
       </div>`);
     sheet.querySelector('[data-act="guide"]').onclick = () => openGuide(it.guide);
+    if (it.viaShortcut) setSetting("shortcut:" + it.viaShortcut, false);   // show the setup steps again next time
     sheet.querySelector('[data-act="site"]').onclick = () => { window.open(it.site, "_blank", "noopener"); closeSheet(); };
     sheet.querySelector('[data-act="again"]').onclick = () => { closeSheet(); location.href = it.url; };
   }, 1600);
@@ -1004,7 +1030,7 @@ function openGuide(section) {
       <li>Télécharge iCube seulement sur ses pages officielles : <a href="https://icube-emu.com" target="_blank" rel="noopener">icube-emu.com</a> ou <a href="https://provenance.itch.io/icube" target="_blank" rel="noopener">provenance.itch.io/icube</a>.</li>
       <li>Branche ton iPhone, ouvre le fichier iCube dans Sideloadly, connecte-toi avec ton identifiant Apple et installe.</li>
       <li>Sur l'iPhone : <b>Réglages → Général → VPN et gestion de l'appareil</b>, fais confiance à ton identifiant. Puis <b>Réglages → Confidentialité et sécurité → Mode développeur</b>, active-le et redémarre.</li>
-      <li>Dans l'app <b>Raccourcis</b> : <b>+</b>, ajoute <b>Ouvrir l'app</b>, choisis iCube, et nomme le raccourci <b>iCube</b>.</li>
+      <li>Crée le raccourci <b>iCube</b> : la première fois que tu appuies sur <b>Jouer</b> sur un jeu GameCube, Game Hub t'ouvre l'app Raccourcis et te guide (30 secondes).</li>
       <li>Mets tes propres jeux GameCube (copiés depuis tes disques) dans iCube avec l'app Fichiers.</li>
       <li><b>Pour les voir dans Game Hub :</b> appuie sur <b>+</b>, puis <b>Importer des fichiers de jeux</b>, et choisis les mêmes fichiers (<code>.iso</code>, <code>.rvz</code>…). Game Hub ne copie pas les jeux, il crée les tuiles avec leur jaquette. Appuyer sur <b>Jouer</b> ouvre iCube.</li></ol>
       Avec un identifiant Apple gratuit, iCube s'arrête après <b>7 jours</b> : réinstalle-le depuis le Mac avec Sideloadly.`)}
