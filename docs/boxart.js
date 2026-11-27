@@ -11,6 +11,7 @@ const REPOS = {
   snes: "Nintendo_-_Super_Nintendo_Entertainment_System",
   n64: "Nintendo_-_Nintendo_64",
   psx: "Sony_-_PlayStation",
+  gc: "Nintendo_-_GameCube",
 };
 const BOX = 1, SNAP = 2, TITLE = 4;
 const STOP = new Set(["the", "a", "an", "of", "and", "version", "edition"]);

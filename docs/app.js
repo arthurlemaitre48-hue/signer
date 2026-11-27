@@ -126,7 +126,8 @@ function itemsFor(tabId) {
   const mine = state.games.filter(inTab).sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || (b.addedAt || 0) - (a.addedAt || 0));
   const builtins = tab.systems ? BUILTINS.filter(b => inTab(b) && !state.hidden.includes(b.id)) : [];
   const appTab = !!tab.systems && tab.systems.every(s => SYSTEMS[s].app);
-  const add = { id: "add", kind: "add", system: tab.systems ? tab.systems[0] : null, appTab, name: appTab ? "Ajouter un raccourci" : "Ajouter des jeux" };
+  const add = { id: "add", kind: "add", system: tab.systems ? tab.systems[0] : null, appTab,
+    name: tab.id === "gc" ? "Ajouter des jeux GameCube" : appTab ? "Ajouter un raccourci" : "Ajouter des jeux" };
   // In game tabs with nothing imported yet, "Add games" comes first.
   return mine.length || appTab ? [...mine, ...builtins, add] : [add, ...builtins];
 }
@@ -151,7 +152,7 @@ function coverHTML(item) {
   const sys = SYSTEMS[item.system] || {};
   if (item.kind === "add") {
     return `<div class="cover"><div><div class="plus">${I.plus}</div><div class="lbl">${esc(item.name)}</div>
-      <div class="sub">${item.appTab ? "Une tuile par jeu, qui ouvre iCube ou une autre app" : (item.system === "dos" ? "Importe un jeu PC (DOS) en .zip depuis l'app Fichiers" : item.system === "psx" ? "Un fichier .chd ou .pbp, ou un .zip avec .bin et .cue" : "Choisis tes fichiers de jeux dans l'app Fichiers")}</div></div></div>`;
+      <div class="sub">${item.system === "gc" ? "Choisis tes fichiers GameCube : ils s'affichent ici et s'ouvrent dans iCube" : item.appTab ? "Une tuile par jeu, qui ouvre iCube ou une autre app" : (item.system === "dos" ? "Importe un jeu PC (DOS) en .zip depuis l'app Fichiers" : item.system === "psx" ? "Un fichier .chd ou .pbp, ou un .zip avec .bin et .cue" : "Choisis tes fichiers de jeux dans l'app Fichiers")}</div></div></div>`;
   }
   const img = imagesFor(item);
   let imgs = "", cls = "";
@@ -243,6 +244,7 @@ function setFocus(i, force) {
   if (it.kind === "rom") { meta = ago(it.lastPlayed); label = "Jouer"; }
   else if (it.kind === "link") { meta = it.blurb || hostOf(it.url); label = "Ouvrir"; icon = I.share; }
   else if (it.kind === "app") { meta = it.blurb; label = "Ouvrir l'app"; icon = I.play; }
+  else if (it.kind === "ext") { meta = `${ago(it.lastPlayed)} · dans ${EXT_LAUNCH[it.system]?.name || "une app"}`; label = "Jouer"; }
   else { meta = it.appTab ? "Lance tes autres apps depuis ton hub" : "Tes jeux restent sur ce téléphone"; label = it.appTab ? "Ajouter" : "Ajouter des jeux"; icon = I.plus; }
   const pill = it.kind === "add" ? "NOUVEAU" : (sys?.short || "");
   setHero(it.kind === "add" ? null : it);
@@ -342,13 +344,20 @@ function tick() {
 }
 
 /* ------------------------------------------------------------------ actions */
+// Games that run in another app: Game Hub shows them (with box art) and opens the app.
+const EXT_LAUNCH = {
+  gc: { name: "iCube", url: "shortcuts://run-shortcut?name=iCube", viaShortcut: "iCube", site: "https://icube-emu.com", guide: "gamecube" },
+};
+const GC_EXTS = ["rvz", "gcm", "ciso", "gcz", "nkit"];
+
 /** The main action: play a game, open a link or app, or add games. */
 function activate(it) {
   if (!it) return;
   if (it.kind === "rom") return play(it);
   if (it.kind === "link") return openLink(it);
   if (it.kind === "app") return openApp(it);
-  if (it.kind === "add") return it.appTab ? openShortcutForm(it.system) : openAdd();
+  if (it.kind === "ext") { it.lastPlayed = Date.now(); it.plays = (it.plays || 0) + 1; db.put("games", it); return openApp(EXT_LAUNCH[it.system]); }
+  if (it.kind === "add") return it.system === "gc" ? $("#filePicker").click() : it.appTab ? openShortcutForm(it.system) : openAdd();
 }
 
 /* ------------------------------------------------------------------ hero artwork */
@@ -405,7 +414,11 @@ function openGame(it) {
   const scene = sceneSVG(it.id + "|" + it.name, sys.accent ? hexToHue(sys.accent) : 230, hash(it.name + "|" + it.system));
   const shots = img.shots;
   const facts = [];
-  if (it.kind === "rom") {
+  if (it.kind === "ext") {
+    facts.push(["Console", sys.label], ["Se lance dans", EXT_LAUNCH[it.system]?.name || "une autre app"]);
+    if (it.fileName) facts.push(["Fichier", it.fileName]);
+    if (it.size) facts.push(["Taille", fmtSize(it.size)]);
+  } else if (it.kind === "rom") {
     facts.push(["Console", sys.label], ["Parties", it.plays ? `${it.plays} fois · ${ago(it.lastPlayed).replace(/^Joué /, "")}` : "Pas encore"]);
     if (it.hb) facts.push(["Créé par", it.hb.dev || "Inconnu"], ["Licence", it.hb.license]);
     if (it.system === "dos") facts.push(["Lance", it.isBundle ? "Depuis le paquet du jeu" : (it.dosExe || "Pas choisi")]);
@@ -414,7 +427,7 @@ function openGame(it) {
   } else {
     facts.push(["Ouvre", it.kind === "app" ? `l'app ${it.name}` : hostOf(it.url)], ["Onglet", sys.label]);
   }
-  const label = it.kind === "rom" ? "Jouer" : it.kind === "app" ? "Ouvrir l'app" : "Ouvrir";
+  const label = it.kind === "rom" || it.kind === "ext" ? "Jouer" : it.kind === "app" ? "Ouvrir l'app" : "Ouvrir";
   gpage.style.setProperty("--accent", sys.accent || "#8f9bff");
   gpage.innerHTML = `
     <div class="gp-hero ${hero ? "shot" : ""}">${hero ? `<img src="${esc(hero)}" alt="">` : scene}<div class="gp-fade"></div></div>
@@ -425,11 +438,12 @@ function openGame(it) {
         <div class="gp-info"><span class="pill">${esc(sys.short || "")}</span><h2>${esc(it.name)}</h2><p>${esc(sys.label || "")}</p></div>
       </div>
       <div class="gp-actions">
-        <button class="btn-play big" data-gp="play">${it.kind === "rom" ? I.play : I.share}<span>${label}</span></button>
+        <button class="btn-play big" data-gp="play">${it.kind === "rom" || it.kind === "ext" ? I.play : I.share}<span>${label}</span></button>
         <button class="btn-round" data-gp="more" aria-label="Options">${I.dots}</button>
       </div>
       ${shots.length ? `<h4>Captures d'écran</h4><div class="gp-shots">${shots.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>` : ""}
       ${it.kind === "app" ? `<button class="btn-wide ghost" data-gp="guide">Comment installer ${esc(it.name)}</button>` : ""}
+      ${it.kind === "ext" ? `<button class="btn-wide ghost" data-gp="guide">Comment installer ${esc(EXT_LAUNCH[it.system]?.name || "l'app")}</button>` : ""}
       <h4>Infos</h4>
       <dl class="gp-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
     </div>`;
@@ -451,7 +465,7 @@ gpage.addEventListener("click", e => {
   const act = b.dataset.gp, it = pageItem;
   if (act === "play") activate(it);
   if (act === "more") openOptions(it);
-  if (act === "guide") openGuide(it.guide);
+  if (act === "guide") openGuide(it.guide || EXT_LAUNCH[it.system]?.guide);
 });
 // Pictures that fail to load just disappear.
 gpage.addEventListener("error", e => { if (e.target.tagName === "IMG" && !e.target.closest(".cover")) e.target.remove(); }, true);
@@ -684,11 +698,11 @@ function openOptions(it) {
   if (it.kind === "link") rows.push(row("edit", I.link, "Modifier le raccourci", esc(it.url)));
   rows.push(row("web", I.search, "Trouver une jaquette en ligne", "Ouvre une recherche d'images. Appuie longtemps sur une image, puis Enregistrer dans Photos"));
   rows.push(row("cover", I.image, "Choisir une jaquette dans Photos", "Une jaquette enregistrée, une capture, ce que tu veux"));
-  if (it.kind === "rom" && hasCatalogue(it.system)) rows.push(row("art", I.wand, "Rechercher la jaquette", "Trouve le jeu d'après son nom"));
+  if ((it.kind === "rom" || it.kind === "ext") && hasCatalogue(it.system)) rows.push(row("art", I.wand, "Rechercher la jaquette", "Trouve le jeu d'après son nom"));
   if (state.covers.has(it.id) || it.art) rows.push(row("plain", I.swap, "Utiliser l'illustration générée"));
   if (it.system === "dos" && !it.isBundle) rows.push(row("exe", I.play, "Changer le programme de lancement", esc(it.dosExe || "")));
   if (it.kind === "rom" && it.system !== "dos") rows.push(row("system", I.swap, "Changer de console", sys?.label));
-  rows.push(row("delete", I.trash, "Retirer de Game Hub", it.kind === "rom" ? "Supprime le fichier du jeu de ce hub" : "", "danger"));
+  rows.push(row("delete", I.trash, "Retirer de Game Hub", it.kind === "rom" ? "Supprime le fichier du jeu de ce hub" : it.kind === "ext" ? "Le jeu reste dans iCube" : "", "danger"));
   openSheet(`<h3>${esc(it.name)}</h3><p class="lead">${esc(sys?.label || "")}${it.fileName ? " · " + esc(it.fileName) : ""}${it.size ? " · " + fmtSize(it.size) : ""}</p>
     <div class="list">${rows.join("")}</div>`);
   const on = (act, fn) => { const b = sheet.querySelector(`[data-act="${act}"]`); if (b) b.onclick = fn; };
@@ -762,7 +776,8 @@ $("#filePicker").addEventListener("change", async e => {
     if (rec) { added++; last = rec; }
   }
   if (!added) return;
-  toast(added === 1 ? `${last.name} ajouté` : `${added} jeux ajoutés`);
+  toast(state.addedExternal ? "Ajouté ! Mets aussi tes jeux GameCube dans iCube pour y jouer" : added === 1 ? `${last.name} ajouté` : `${added} jeux ajoutés`);
+  state.addedExternal = false;
   const tab = TABS.find(t => t.systems && t.systems.includes(last.system));
   if (state.tab !== "all" && tab) state.tab = tab.id;
   await refresh(last.id);
@@ -771,6 +786,13 @@ $("#filePicker").addEventListener("change", async e => {
 
 async function importFile(f) {
   const ext = (f.name.split(".").pop() || "").toLowerCase();
+  // GameCube discs (~1.4 GB) are only remembered by name: iCube runs them, Game Hub shows them.
+  if (GC_EXTS.includes(ext) || (ext === "iso" && f.size > 800 * 1048576)) {
+    const rec = { id: uid(), kind: "ext", system: "gc", name: prettyName(f.name), fileName: f.name, romName: f.name, size: f.size, addedAt: Date.now(), plays: 0 };
+    await db.put("games", rec);
+    state.addedExternal = true;
+    return rec;
+  }
   let system = EXT_TO_SYSTEM[ext];
   let romName = f.name;
   let dosExe = null, isBundle = ext === "jsdos";
@@ -886,7 +908,7 @@ async function artQueue() {
   let changed = false;
   try {
     for (const g of await db.all("games")) {
-      if (g.kind !== "rom" || g.noArt || g.artV === ART_VERSION || !hasCatalogue(g.system)) continue;
+      if ((g.kind !== "rom" && g.kind !== "ext") || g.noArt || g.artV === ART_VERSION || !hasCatalogue(g.system)) continue;
       try { applyArt(g, await matchArt(g)); } catch { continue; }
       g.artV = ART_VERSION;
       delete g.coverUrl; delete g.coverTried;   // fields from the old matcher
@@ -941,7 +963,8 @@ function openGuide(section) {
       <li>Branche ton iPhone, ouvre le fichier iCube dans Sideloadly, connecte-toi avec ton identifiant Apple et installe.</li>
       <li>Sur l'iPhone : <b>Réglages → Général → VPN et gestion de l'appareil</b>, fais confiance à ton identifiant. Puis <b>Réglages → Confidentialité et sécurité → Mode développeur</b>, active-le et redémarre.</li>
       <li>Dans l'app <b>Raccourcis</b> : <b>+</b>, ajoute <b>Ouvrir l'app</b>, choisis iCube, et nomme le raccourci <b>iCube</b>.</li>
-      <li>Mets tes propres jeux GameCube (copiés depuis tes disques) dans iCube avec l'app Fichiers.</li></ol>
+      <li>Mets tes propres jeux GameCube (copiés depuis tes disques) dans iCube avec l'app Fichiers.</li>
+      <li><b>Pour les voir dans Game Hub :</b> appuie sur <b>+</b>, puis <b>Importer des fichiers de jeux</b>, et choisis les mêmes fichiers (<code>.iso</code>, <code>.rvz</code>…). Game Hub ne copie pas les jeux, il crée les tuiles avec leur jaquette. Appuyer sur <b>Jouer</b> ouvre iCube.</li></ol>
       Avec un identifiant Apple gratuit, iCube s'arrête après <b>7 jours</b> : réinstalle-le depuis le Mac avec Sideloadly.`)}
     ${sec("pc", "Jeux PC : toutes les options", "AU CHOIX", "mid", `
       <ul><li><b>GeForce NOW</b> (gratuit) et <b>Xbox Cloud Gaming</b> (Game Pass Ultimate) : les jeux tournent sur des serveurs et arrivent en vidéo. Tuiles dans l'onglet PC. Ouvre-les une fois dans Safari et fais <b>Sur l'écran d'accueil</b> pour le plein écran.</li>
@@ -996,7 +1019,7 @@ async function openSettings() {
   on("guide", () => openGuide());
   on("art", async () => {
     closeSheet();
-    const games = (await db.all("games")).filter(g => g.kind === "rom" && hasCatalogue(g.system));
+    const games = (await db.all("games")).filter(g => (g.kind === "rom" || g.kind === "ext") && hasCatalogue(g.system));
     if (!games.length) { toast("Ajoute d'abord des jeux"); return; }
     toast("Recherche des jaquettes…");
     let found = 0, failed = 0;
