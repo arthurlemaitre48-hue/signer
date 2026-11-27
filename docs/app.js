@@ -25,6 +25,8 @@ const I = {
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
   share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-4-5-1.5S10 8 12 8zm0 0c1.5-3 5-4 5-1.5S14 8 12 8z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
   chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>',
 };
 
@@ -135,8 +137,13 @@ function itemsFor(tabId) {
 /* ------------------------------------------------------------------ covers */
 /** Box art, title screen and gameplay screenshot URLs for an item (custom cover wins for the box). */
 function imagesFor(item) {
+  const custom = state.covers.has(item.id);
+  if (item.hb) {
+    const shots = item.hb.shots || [];
+    return { box: state.covers.get(item.id) || shots[0] || null, custom, screen: !custom && !!shots[0], snap: shots[0] || null, title: null, shots };
+  }
   const urls = artUrls(item.art);
-  return { box: state.covers.get(item.id) || urls.box, custom: state.covers.has(item.id), snap: urls.snap, title: urls.title };
+  return { box: state.covers.get(item.id) || urls.box, custom, snap: urls.snap, title: urls.title, shots: [urls.title, urls.snap].filter(Boolean) };
 }
 
 function colorsFor(item) {
@@ -152,6 +159,7 @@ function coverHTML(item) {
   const img = imagesFor(item);
   let imgs = "", cls = "";
   if (img.custom) { imgs = `<img class="fg" src="${img.box}" alt="">`; cls = "art photo"; }
+  else if (img.screen) { imgs = `<img class="fg" src="${esc(img.box)}" alt="" loading="lazy">`; cls = "art screen"; }
   else if (img.box) { imgs = `<img class="bg" src="${esc(img.box)}" alt="" loading="lazy"><img class="fg" src="${esc(img.box)}" alt="" loading="lazy">`; cls = "art"; }
   const scene = sceneSVG(item.id + "|" + item.name, sys.accent ? hexToHue(sys.accent) : 230, hash(item.name + "|" + item.system));
   return `<div class="cover ${cls}">${scene}<div class="shine"></div><div class="scrim"></div>${imgs}
@@ -373,10 +381,11 @@ function openGame(it) {
   const img = imagesFor(it);
   const hero = img.snap || img.title;
   const scene = sceneSVG(it.id + "|" + it.name, sys.accent ? hexToHue(sys.accent) : 230, hash(it.name + "|" + it.system));
-  const shots = [img.title, img.snap].filter(Boolean);
+  const shots = img.shots;
   const facts = [];
   if (it.kind === "rom") {
     facts.push(["System", sys.label], ["Played", it.plays ? `${it.plays} time${it.plays === 1 ? "" : "s"} · ${ago(it.lastPlayed).replace(/^Played /, "")}` : "Not yet"]);
+    if (it.hb) facts.push(["Made by", it.hb.dev || "Unknown"], ["License", it.hb.license]);
     if (it.fileName) facts.push(["File", it.fileName]);
     if (it.size) facts.push(["Size", fmtSize(it.size)]);
   } else {
@@ -546,9 +555,11 @@ function openAdd() {
     <p class="lead">Games you import stay on this phone. Only use games you own or free homebrew.</p>
     <div class="list">
       ${row("import", I.folder, "Import game files", "Game Boy, GBC, GBA, DS, NES, SNES · .zip works too")}
+      ${row("free", I.gift, "Get free games", "Legal fan-made Game Boy games, one tap")}
       ${row("shortcut", I.link, "Add an app or website shortcut", "Delta, MeloNX, cloud gaming, any link or iOS Shortcut")}
     </div>`);
   sheet.querySelector('[data-act="import"]').onclick = () => { closeSheet(); $("#filePicker").click(); };
+  sheet.querySelector('[data-act="free"]').onclick = () => { closeSheet(); setView("free"); };
   sheet.querySelector('[data-act="shortcut"]').onclick = () => openShortcutForm(TABS.find(t => t.id === state.tab)?.systems?.[0] || "switch");
 }
 
@@ -832,7 +843,8 @@ function openGuide(section) {
       <li><b>DS</b> games are heavier. Newer iPhones play most of them well.</li></ul></div></details>
     <details ${section === "free" ? "open" : ""} data-g="free"><summary>Free games to try<span class="tag ok">LEGAL</span></summary><div class="body">
       Only play games you own, or games that are free. These are free and legal:
-      <ul><li><a href="https://hh.gbdev.io" target="_blank" rel="noopener"><b>Homebrew Hub</b></a> has hundreds of free fan-made Game Boy, Game Boy Color, GBA and NES games. Download one, then import it here.</li>
+      <ul><li>Tap the <b>gift icon</b> at the bottom: the <b>Free games</b> shop has 60+ fan-made Game Boy games. Tap <b>Get</b> and they're in your library.</li>
+      <li><a href="https://hh.gbdev.io" target="_blank" rel="noopener"><b>Homebrew Hub</b></a> has many more (GB, GBC, GBA, NES). Download one, then import it here.</li>
       <li><a href="https://itch.io/games/free/tag-gameboy" target="_blank" rel="noopener"><b>itch.io</b></a> has free Game Boy games made with GB Studio, and free Windows games for Madeira.</li>
       <li>Your own cartridges can be copied with a USB cartridge reader (for example the GB Operator).</li></ul></div></details>
     <details ${section === "switch" ? "open" : ""} data-g="switch"><summary>Nintendo Switch (MeloNX)<span class="tag hard">ADVANCED</span></summary><div class="body">
@@ -904,9 +916,115 @@ async function openSettings() {
 function setView(v) {
   state.view = v;
   $("#library").classList.toggle("open", v === "library");
+  $("#freeView").classList.toggle("open", v === "free");
   document.querySelectorAll(".dock button").forEach(b => b.classList.toggle("on", b.dataset.dock === v));
   if (v === "library") renderLibrary();
+  if (v === "free") renderFree();
 }
+
+/* ------------------------------------------------------------------ free games */
+// Openly licensed homebrew from the gbdev database (Homebrew Hub). Only names and file names
+// are bundled in freegames.json; the games and screenshots download from the database itself.
+const FEATURED = ["tobutobugirldeluxe", "ucity", "libbet", "porklike-gb", "shock-lobster", "aevilia", "big2small", "deved_potion-panic", "rebound", "geometrix"];
+let freeCat = null, freeFilter = "all";
+const busy = new Set();
+
+async function loadFree() {
+  if (!freeCat) {
+    const r = await fetch("freegames.json");
+    if (!r.ok) throw new Error("catalogue " + r.status);
+    const d = await r.json();
+    freeCat = d.games.map(g => ({ ...g, shotUrls: g.shots.map(f => d.base + g.slug + "/" + encodeURIComponent(f)), romUrl: d.base + g.slug + "/" + encodeURIComponent(g.rom) }));
+  }
+  return freeCat;
+}
+
+const owned = slug => state.games.some(g => g.hb && g.hb.slug === slug);
+
+function getBtn(g) {
+  if (owned(g.slug)) return `<button class="get done" data-slug="${esc(g.slug)}">${I.check}<span>In library</span></button>`;
+  if (busy.has(g.slug)) return `<button class="get" data-slug="${esc(g.slug)}" disabled><span>Getting…</span></button>`;
+  return `<button class="get" data-slug="${esc(g.slug)}"><span>Get</span></button>`;
+}
+
+async function renderFree() {
+  const list = $("#freeList");
+  let cat;
+  try { cat = await loadFree(); }
+  catch { list.innerHTML = `<p class="empty-note">Couldn't load the free games. Check your connection.</p>`; return; }
+  const shown = cat.filter(g => freeFilter === "all" || g.sys === freeFilter);
+  const feat = FEATURED.map(sl => shown.find(g => g.slug === sl)).filter(Boolean);
+  const rest = shown.filter(g => !feat.includes(g)).sort((a, b) => a.title.localeCompare(b.title));
+  const card = g => `
+    <div class="fcard">
+      <button class="fshot" data-open="${esc(g.slug)}"><img src="${esc(g.shotUrls[0])}" alt="" loading="lazy"></button>
+      <div class="finfo"><div class="fname">${esc(g.title)}</div><div class="fdev">${esc(g.dev || "Unknown")} · ${esc(SYSTEMS[g.sys].short)}</div></div>
+      ${getBtn(g)}
+    </div>`;
+  list.innerHTML = (feat.length ? `<h4>Staff picks</h4><div class="fpicks">${feat.map(g => `
+    <div class="fpick">
+      <button class="fpick-art" data-open="${esc(g.slug)}"><img class="blur" src="${esc(g.shotUrls[0])}" alt=""><img src="${esc(g.shotUrls[0])}" alt="" loading="lazy"></button>
+      <div class="fpick-row"><div><div class="fname">${esc(g.title)}</div><div class="fdev">${esc(g.dev || "Unknown")}</div></div>${getBtn(g)}</div>
+    </div>`).join("")}</div>` : "") +
+    `<h4>All free games <span class="n">${shown.length}</span></h4><div class="fgrid">${rest.map(card).join("")}</div>`;
+}
+
+async function getFree(slug) {
+  const g = (await loadFree()).find(x => x.slug === slug);
+  if (!g || busy.has(slug) || owned(slug)) return;
+  busy.add(slug);
+  renderFree();
+  try {
+    const r = await fetch(g.romUrl);
+    if (!r.ok) throw new Error("download " + r.status);
+    const blob = await r.blob();
+    const id = uid();
+    await db.put("roms", { id, blob: blob.slice(0, blob.size, "application/octet-stream") });
+    await db.put("games", {
+      id, kind: "rom", name: g.title, system: g.sys, fileName: g.rom, romName: g.rom, size: blob.size,
+      addedAt: Date.now(), plays: 0, renamed: true, noArt: true, artV: ART_VERSION,
+      hb: { slug: g.slug, dev: g.dev, license: g.license, shots: g.shotUrls, repo: g.repo },
+    });
+    sound("select");
+    toast(`${g.title} added to your library`);
+    await refresh(id);
+  } catch {
+    toast("Download failed. Check your connection");
+  } finally {
+    busy.delete(slug);
+    if (state.view === "free") renderFree();
+  }
+}
+
+/** A quick preview of a free game before getting it. */
+async function previewFree(slug) {
+  const g = (await loadFree()).find(x => x.slug === slug);
+  if (!g) return;
+  const mine = state.games.find(x => x.hb && x.hb.slug === slug);
+  if (mine) { setView("home"); openGame(mine); return; }
+  openSheet(`<div class="fprev">${g.shotUrls.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>
+    <h3>${esc(g.title)}</h3>
+    <p class="lead">${esc(g.dev || "Unknown")} · ${esc(SYSTEMS[g.sys].label)} · ${fmtSize(g.size)}${g.tags.length ? " · " + esc(g.tags.join(", ")) : ""}<br>License: ${esc(g.license)}</p>
+    <button class="btn-wide" id="prevGet">Get this game</button>`);
+  $("#prevGet").onclick = () => { closeSheet(); getFree(slug); };
+}
+
+$("#freeFilter").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  freeFilter = b.dataset.f;
+  $("#freeFilter").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  renderFree();
+});
+$("#freeList").addEventListener("click", e => {
+  const get = e.target.closest(".get");
+  if (get && !get.disabled) {
+    if (get.classList.contains("done")) { const mine = state.games.find(x => x.hb && x.hb.slug === get.dataset.slug); if (mine) { setView("home"); openGame(mine); } }
+    else getFree(get.dataset.slug);
+    return;
+  }
+  const open = e.target.closest("[data-open]");
+  if (open) previewFree(open.dataset.open);
+});
 
 $("#dock").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -1005,7 +1123,7 @@ async function boot() {
   $("#btnMore").innerHTML = I.dots;
   $("#searchIcon").innerHTML = I.search;
   $("#installIcon").innerHTML = I.share;
-  const dockIcons = { home: I.home, library: I.grid, add: I.plus, guide: I.book };
+  const dockIcons = { home: I.home, library: I.grid, add: I.plus, free: I.gift, guide: I.book };
   document.querySelectorAll(".dock button").forEach(b => b.innerHTML = dockIcons[b.dataset.dock]);
 
   state.name = await getSetting("name", "");

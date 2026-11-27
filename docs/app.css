@@ -166,6 +166,7 @@ svg { display: block; }
 .cover .scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.6), rgba(0,0,0,.08) 55%, transparent); }
 .cover.art .ttl, .cover.art .scene, .cover.art .scrim { display: none; }
 .cover.photo img.fg { object-fit: cover; padding: 0; filter: none; }
+.cover.screen img.fg { object-fit: cover; padding: 0; filter: none; image-rendering: pixelated; }
 
 .tile.add .cover { background: var(--surface); border: 1.5px dashed rgba(255,255,255,.22); display: grid; place-items: center; text-align: center; }
 .tile.add .plus { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.1); margin: 0 auto 14px; }
@@ -290,6 +291,36 @@ svg { display: block; }
 .gp-facts dt { color: var(--muted); }
 .gp-facts dd { margin: 0; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .gpage .btn-wide.ghost { margin-top: 18px; }
+
+/* ---------- free games ---------- */
+.view-lead { margin: -6px 4px 16px; color: var(--muted); font-size: 14.5px; line-height: 1.45; }
+.view h4 { display: flex; align-items: center; gap: 8px; margin: 22px 4px 12px; font-size: 18px; font-weight: 750; }
+.view h4 .n { color: var(--faint); font-size: 14px; font-weight: 600; }
+.fpicks { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px 6px; scroll-snap-type: x mandatory; }
+.fpicks::-webkit-scrollbar { display: none; }
+.fpick { flex: none; width: min(78vw, 340px); scroll-snap-align: start; }
+.fpick-art { position: relative; display: block; width: 100%; aspect-ratio: 10 / 9; border-radius: 22px; overflow: hidden; background: #0b0d14; box-shadow: 0 18px 40px -20px rgba(0,0,0,.9); }
+.fpick-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.fpick-art img.blur { object-fit: cover; filter: blur(24px) saturate(1.4) brightness(.7); transform: scale(1.2); image-rendering: auto; }
+.fpick-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 4px 0; }
+.fname { font-size: 15.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fdev { font-size: 12.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fgrid { display: flex; flex-direction: column; border-radius: 20px; background: var(--surface); border: 1px solid var(--stroke); overflow: hidden; }
+.fcard { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--stroke); }
+.fcard:last-child { border-bottom: 0; }
+.fshot { flex: none; width: 66px; aspect-ratio: 10 / 9; border-radius: 12px; overflow: hidden; background: #0b0d14; }
+.fshot img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; display: block; }
+.finfo { flex: 1; min-width: 0; }
+.get { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px; background: rgba(255,255,255,.14); font-size: 14px; font-weight: 750; color: #fff; transition: transform .15s ease; }
+.get:active { transform: scale(.94); }
+.get.done { background: rgba(52,199,89,.16); color: #6ee38c; }
+.get svg { width: 14px; height: 14px; }
+.get[disabled] { opacity: .6; }
+.credit { color: var(--faint); font-size: 12.5px; text-align: center; margin: 20px 10px 0; line-height: 1.5; }
+.credit a { color: var(--muted); }
+.fprev { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px 14px; padding: 0 20px; }
+.fprev img { flex: none; width: 72%; aspect-ratio: 10 / 9; object-fit: cover; border-radius: 16px; image-rendering: pixelated; background: #0b0d14; }
+.dock button { width: 54px; }
 
 /* ---------- sheets ---------- */
 .scrim {
