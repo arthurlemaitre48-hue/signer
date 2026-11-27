@@ -637,8 +637,10 @@ function openShortcutForm(defaultSystem, existing) {
     <div class="field"><label>Choix rapide</label></div>
     <div class="seg" id="quick">
       <button type="button" data-q="iCube|iCube|gc|shortcut">iCube</button>
+      <button type="button" data-q="GeForce NOW|https://play.geforcenow.com|pc">GeForce NOW</button>
       <button type="button" data-q="Xbox Cloud|https://www.xbox.com/play|pc">Xbox Cloud</button>
     </div>
+    <p class="lead" id="fHint" style="display:none;margin:-4px 2px 12px">Astuce : dans <b>Safari</b>, ouvre GeForce NOW, va sur la page du jeu, appuie sur la barre d'adresse et copie le lien. Colle-le ici : la tuile ouvrira directement ce jeu. Ensuite, dans <b>⋯</b>, choisis <b>Trouver une jaquette en ligne</b> pour lui mettre une image.</p>
     <div class="field"><label id="fValLbl">${hints[type][0]}</label><input id="fVal" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(hints[type][1])}" value="${esc(value)}"></div>
     <div class="field"><label>Afficher dans l'onglet</label></div>
     ${segHTML("system", sysOptions, existing?.system || defaultSystem || "gc")}
@@ -651,6 +653,7 @@ function openShortcutForm(defaultSystem, existing) {
     typeBtn.click();
     $("#fVal").value = url;
     sheet.querySelector(`.seg[data-seg="system"] button[data-v="${sysId}"]`).click();
+    $("#fHint").style.display = url.includes("geforcenow") ? "block" : "none";
     if (!$("#fName").value.trim()) { $("#fName").placeholder = "Nom du jeu, ex. Zelda"; $("#fName").focus(); }
   });
   sheet.querySelector('.seg[data-seg="type"]').addEventListener("change", e => {
