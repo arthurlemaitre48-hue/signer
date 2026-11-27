@@ -98,6 +98,7 @@ function sound(kind) {
 /* ------------------------------------------------------------------ state */
 const BUILTINS = [
   { id: "builtin-melonx", kind: "app", builtin: true, system: "switch", name: "MeloNX", url: "melonx://", guide: "switch", site: "https://melonx.org", blurb: "Opens the MeloNX app · Switch games" },
+  { id: "builtin-icube", kind: "app", builtin: true, system: "gc", name: "iCube", url: "shortcuts://run-shortcut?name=iCube", guide: "gamecube", site: "https://icube-emu.com", blurb: "Opens iCube · GameCube & Wii (your own games)", viaShortcut: "iCube" },
   { id: "builtin-madeira", kind: "app", builtin: true, system: "pc", name: "Madeira", url: "madeira://", guide: "madeira", site: "https://github.com/willfaust/Madeira", blurb: "Opens the Madeira app · Windows games" },
   { id: "builtin-xcloud", kind: "link", builtin: true, system: "pc", name: "Xbox Cloud Gaming", url: "https://www.xbox.com/play", blurb: "Stream PC & Xbox games · xbox.com/play" },
   { id: "builtin-gfn", kind: "link", builtin: true, system: "pc", name: "GeForce NOW", url: "https://play.geforcenow.com", blurb: "Stream your Steam & Epic games" },
@@ -154,7 +155,7 @@ function coverHTML(item) {
   const sys = SYSTEMS[item.system] || {};
   if (item.kind === "add") {
     return `<div class="cover"><div><div class="plus">${I.plus}</div><div class="lbl">${esc(item.name)}</div>
-      <div class="sub">${item.appTab ? "Make a tile for each game. It opens MeloNX, Madeira or any app" : (item.system === "dos" ? "Import a PC (DOS) game as a .zip from the Files app" : item.system === "psx" ? "Pick a .chd or .pbp file, or a .zip with .bin and .cue" : "Pick your game files from the Files app")}</div></div></div>`;
+      <div class="sub">${item.appTab ? "Make a tile for each game. It opens MeloNX, iCube, Madeira or any app" : (item.system === "dos" ? "Import a PC (DOS) game as a .zip from the Files app" : item.system === "psx" ? "Pick a .chd or .pbp file, or a .zip with .bin and .cue" : "Pick your game files from the Files app")}</div></div></div>`;
   }
   const img = imagesFor(item);
   let imgs = "", cls = "";
@@ -490,7 +491,9 @@ function openApp(it) {
     window.removeEventListener("pagehide", onHide);
     if (left) return;
     openSheet(`<h3>Open ${esc(it.name)}?</h3>
-      <p class="lead">If nothing happened, ${esc(it.name)} isn't installed on this iPhone yet. It isn't on the App Store, so it has to be sideloaded and needs JIT.</p>
+      <p class="lead">${it.viaShortcut
+        ? `This tile runs an iOS Shortcut called <b>${esc(it.viaShortcut)}</b>. Make it once: open the <b>Shortcuts</b> app, tap <b>+</b>, add <b>Open App</b>, pick ${esc(it.name)}, and name the shortcut <b>${esc(it.viaShortcut)}</b>. ${esc(it.name)} itself isn't on the App Store, so it has to be installed with a computer first.`
+        : `If nothing happened, ${esc(it.name)} isn't installed on this iPhone yet. It isn't on the App Store, so it has to be sideloaded and needs JIT.`}</p>
       <div class="list">
         ${row("guide", I.book, "How to install " + esc(it.name), "Step by step")}
         ${row("site", I.link, "Official download page", esc(it.site.replace(/^https:\/\//, "")))}
@@ -600,6 +603,7 @@ function openShortcutForm(defaultSystem, existing) {
     <div class="seg" id="quick">
       <button type="button" data-q="MeloNX|melonx://|switch">MeloNX</button>
       <button type="button" data-q="Madeira|madeira://|pc">Madeira</button>
+      <button type="button" data-q="iCube|iCube|gc|shortcut">iCube</button>
       <button type="button" data-q="Xbox Cloud|https://www.xbox.com/play|pc">Xbox Cloud</button>
     </div>
     <div class="field"><label id="fValLbl">${hints[type][0]}</label><input id="fVal" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(hints[type][1])}" value="${esc(value)}"></div>
@@ -609,8 +613,8 @@ function openShortcutForm(defaultSystem, existing) {
   wireSegs(sheet);
   $("#quick").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
-    const [, url, sysId] = b.dataset.q.split("|");
-    const typeBtn = sheet.querySelector(`.seg[data-seg="type"] button[data-v="${url.startsWith("http") ? "web" : "app"}"]`);
+    const [, url, sysId, kind] = b.dataset.q.split("|");
+    const typeBtn = sheet.querySelector(`.seg[data-seg="type"] button[data-v="${kind || (url.startsWith("http") ? "web" : "app")}"]`);
     typeBtn.click();
     $("#fVal").value = url;
     sheet.querySelector(`.seg[data-seg="system"] button[data-v="${sysId}"]`).click();
@@ -889,9 +893,18 @@ function openGuide(section) {
       <li><b>DS, N64 and PlayStation</b> games are heavier. Newer iPhones play most of them well.</li>
       <li><b>PlayStation:</b> use a single <code>.chd</code> or <code>.pbp</code> file, or put the <code>.bin</code> and <code>.cue</code> files together in one <code>.zip</code>. No BIOS needed for most games.</li>
       <li><b>Controller:</b> in the menus, the D-pad moves, A selects, B goes back, X opens options, Y opens the library, L/R switch tabs.</li></ul></div></details>
-    <details ${section === "big" ? "open" : ""} data-g="big"><summary>GameCube, PS2, PS3<span class="tag hard">LIMITED</span></summary><div class="body">
+    <details ${section === "gamecube" ? "open" : ""} data-g="gamecube"><summary>GameCube (iCube)<span class="tag hard">ADVANCED</span></summary><div class="body">
+      A web app can't run GameCube games, so the <b>iCube</b> tile in the GameCube tab opens the iCube app. iCube has a mode that works <b>without JIT</b>, so no VPN app is needed. It's slower in that mode: some games run well, others don't.
+      <ol><li>On your Mac, install <b>Sideloadly</b> (it works on Intel Macs too).</li>
+      <li>Download iCube only from its official pages: <a href="https://icube-emu.com" target="_blank" rel="noopener">icube-emu.com</a> or <a href="https://provenance.itch.io/icube" target="_blank" rel="noopener">provenance.itch.io/icube</a>. Copies on other sites can be modified.</li>
+      <li>Plug in your iPhone, open the iCube file in Sideloadly, sign in with your Apple ID, and install.</li>
+      <li>On the iPhone: <b>Settings → General → VPN &amp; Device Management</b>, trust your Apple ID. Then <b>Settings → Privacy &amp; Security → Developer Mode</b>, turn it on, and restart.</li>
+      <li>In the <b>Shortcuts</b> app, tap <b>+</b>, add <b>Open App</b>, pick iCube, and name the shortcut <b>iCube</b>. The Game Hub tile uses it.</li>
+      <li>Put your own GameCube game files (dumped from discs you own) in iCube through the Files app.</li></ol>
+      With a free Apple ID, iCube stops opening after <b>7 days</b>. Plug the iPhone into the Mac and install it again with Sideloadly.</div></details>
+    <details ${section === "big" ? "open" : ""} data-g="big"><summary>PS2, PS3<span class="tag hard">LIMITED</span></summary><div class="body">
       These consoles are far too heavy to run in a web app, so Game Hub can't play them.
-      <ul><li><b>GameCube:</b> only sideloaded apps (DolphiniOS, iCube) that need JIT, the same kind of setup as MeloNX.</li>
+      <ul>
       <li><b>PS2:</b> the iPhone options are slow, and most need JIT too.</li>
       <li><b>PS3:</b> there is no PS3 emulator for iPhone.</li></ul></div></details>
     <details ${section === "legal" ? "open" : ""} data-g="legal"><summary>Mario 64, Sunshine, GTA: the legal way<span class="tag mid">READ</span></summary><div class="body">

@@ -10,6 +10,7 @@ export const SYSTEMS = {
   nes:    { label: "NES",              short: "NES",  core: "nes",  exts: ["nes"],        accent: "#ff6b6b" },
   snes:   { label: "SNES",             short: "SNES", core: "snes", exts: ["sfc", "smc"], accent: "#b59cff" },
   dos:    { label: "PC (DOS)",         short: "DOS",  dos: true,   exts: ["jsdos"],      accent: "#f5a524" },
+  gc:     { label: "GameCube",         short: "GC",   app: true,                         accent: "#a58bff" },
   switch: { label: "Switch",           short: "NSW",  app: true,                         accent: "#ff5a5f" },
   pc:     { label: "PC & Cloud",       short: "PC",   app: true,                         accent: "#2fd4f0" },
 };
@@ -22,6 +23,7 @@ export const TABS = [
   { id: "ds",     label: "DS",       systems: ["nds"],        accent: SYSTEMS.nds.accent },
   { id: "n64",    label: "N64",      systems: ["n64"],        accent: SYSTEMS.n64.accent },
   { id: "psx",    label: "PS1",      systems: ["psx"],        accent: SYSTEMS.psx.accent },
+  { id: "gc",     label: "GameCube", systems: ["gc"],         accent: SYSTEMS.gc.accent },
   { id: "nes",    label: "NES",      systems: ["nes"],        accent: SYSTEMS.nes.accent },
   { id: "snes",   label: "SNES",     systems: ["snes"],       accent: SYSTEMS.snes.accent },
   { id: "switch", label: "Switch",   systems: ["switch"],     accent: SYSTEMS.switch.accent },
