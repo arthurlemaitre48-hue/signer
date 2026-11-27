@@ -1,7 +1,8 @@
 {
   "name": "Game Hub",
+  "lang": "fr",
   "short_name": "Game Hub",
-  "description": "A clean, console-style launcher for your games.",
+  "description": "Ton lanceur de jeux perso.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

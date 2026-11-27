@@ -11,13 +11,12 @@ export const SYSTEMS = {
   snes:   { label: "SNES",             short: "SNES", core: "snes", exts: ["sfc", "smc"], accent: "#b59cff" },
   dos:    { label: "PC (DOS)",         short: "DOS",  dos: true,   exts: ["jsdos"],      accent: "#f5a524" },
   gc:     { label: "GameCube",         short: "GC",   app: true,                         accent: "#a58bff" },
-  switch: { label: "Switch",           short: "NSW",  app: true,                         accent: "#ff5a5f" },
-  pc:     { label: "PC & Cloud",       short: "PC",   app: true,                         accent: "#2fd4f0" },
+  pc:     { label: "PC et cloud",      short: "PC",   app: true,                         accent: "#2fd4f0" },
 };
 
 // The tabs shown at the top of the home screen.
 export const TABS = [
-  { id: "all",    label: "All",      systems: null,           accent: "#8f9bff" },
+  { id: "all",    label: "Tout",      systems: null,           accent: "#8f9bff" },
   { id: "gameboy",label: "Game Boy", systems: ["gb", "gbc"],  accent: SYSTEMS.gb.accent },
   { id: "gba",    label: "GBA",      systems: ["gba"],        accent: SYSTEMS.gba.accent },
   { id: "ds",     label: "DS",       systems: ["nds"],        accent: SYSTEMS.nds.accent },
@@ -26,7 +25,6 @@ export const TABS = [
   { id: "gc",     label: "GameCube", systems: ["gc"],         accent: SYSTEMS.gc.accent },
   { id: "nes",    label: "NES",      systems: ["nes"],        accent: SYSTEMS.nes.accent },
   { id: "snes",   label: "SNES",     systems: ["snes"],       accent: SYSTEMS.snes.accent },
-  { id: "switch", label: "Switch",   systems: ["switch"],     accent: SYSTEMS.switch.accent },
   { id: "pc",     label: "PC",       systems: ["dos", "pc"],  accent: SYSTEMS.pc.accent },
 ];
 

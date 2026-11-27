@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>PC game · Game Hub</title>
+<title>Jeu PC · Game Hub</title>
 <style>
   :root { --accent: #f5a524; --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -43,18 +43,18 @@
   <div id="stage"><canvas id="screen" width="640" height="400"></canvas></div>
   <div id="pad">
     <div class="dpad">
-      <button data-k="265" aria-label="Up">▲</button><button data-k="263" aria-label="Left">◀</button>
-      <button data-k="262" aria-label="Right">▶</button><button data-k="264" aria-label="Down">▼</button>
+      <button data-k="265" aria-label="Haut">▲</button><button data-k="263" aria-label="Gauche">◀</button>
+      <button data-k="262" aria-label="Droite">▶</button><button data-k="264" aria-label="Bas">▼</button>
     </div>
     <div class="acts">
-      <button data-k="256">Esc</button><button data-k="258">Tab</button><button id="kbBtn" aria-label="Keyboard">⌨︎</button>
-      <button data-k="341">Ctrl</button><button data-k="342">Alt</button><button data-k="340">Shift</button>
-      <button data-k="32" class="big">Space</button><button data-k="257">Enter</button>
+      <button data-k="256">Échap</button><button data-k="258">Tab</button><button id="kbBtn" aria-label="Clavier">⌨︎</button>
+      <button data-k="341">Ctrl</button><button data-k="342">Alt</button><button data-k="340">Maj</button>
+      <button data-k="32" class="big">Espace</button><button data-k="257">Entrée</button>
     </div>
   </div>
 </div>
 <input id="kbd" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">
-<div id="msg"><strong>Loading…</strong></div>
+<div id="msg"><strong>Chargement…</strong></div>
 
 <script src="dos/emulators.js"></script>
 <script type="module">
@@ -227,12 +227,12 @@ function pollPads() {
 async function boot() {
   const game = id && await db.get("games", id);
   const rom = id && await db.get("roms", id);
-  if (!game || !rom) { show("Game not found", "Go back and import it again."); return; }
+  if (!game || !rom) { show("Jeu introuvable", "Reviens en arrière et importe-le à nouveau."); return; }
   document.title = game.name + " · Game Hub";
   const save = await db.get("saves", id);
-  const go = show(game.name, "Arrows move · Enter confirms · Esc opens menus · Ctrl, Alt and Space are common game buttons · tap the picture to click", "Tap to play");
+  const go = show(game.name, "Flèches pour bouger · Entrée pour valider · Échap pour les menus · Ctrl, Alt et Espace servent souvent dans les jeux · touche l'image pour cliquer", "Touche pour jouer");
   await new Promise(r => go.addEventListener("click", r, { once: true }));
-  show("Starting…");
+  show("Démarrage…");
 
   try { audio = startAudio(44100); } catch {}
   emulators.pathPrefix = "dos/";
@@ -257,13 +257,13 @@ async function boot() {
     ctx.putImageData(image, 0, 0);
   });
   ev.onSoundPush(samples => audio && audio.push(samples));
-  ev.onExit(() => { persist(); show("Game closed", "Use Home to go back."); });
+  ev.onExit(() => { persist(); show("Jeu fermé", "Appuie sur Accueil pour revenir."); });
   msg.style.display = "none";
   tellParent("started");
   requestAnimationFrame(pollPads);
 }
 
-boot().catch(err => { console.error(err); show("Couldn't start this game", String(err && err.message || err)); });
+boot().catch(err => { console.error(err); show("Impossible de lancer ce jeu", String(err && err.message || err)); });
 </script>
 </body>
 </html>

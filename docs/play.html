@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Playing · Game Hub</title>
+<title>En jeu · Game Hub</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
   body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; color: #fff; }
@@ -35,9 +35,9 @@ function tellParent(type, extra) {
 async function boot() {
   const game = id && await db.get("games", id);
   const rom = id && await db.get("roms", id);
-  if (!game || !rom) { show("Game not found", "Go back and import it again."); tellParent("error"); return; }
+  if (!game || !rom) { show("Jeu introuvable", "Reviens en arrière et importe-le à nouveau."); tellParent("error"); return; }
   const sys = SYSTEMS[game.system];
-  if (!sys || !sys.core) { show("Can't play this here", "This system isn't supported in the browser."); return; }
+  if (!sys || !sys.core) { show("Impossible de jouer ici", "Cette console ne marche pas dans le navigateur."); return; }
 
   document.documentElement.style.setProperty("--hub-accent", sys.accent);
   document.title = game.name + " · Game Hub";
@@ -51,8 +51,8 @@ async function boot() {
   window.EJS_color = sys.accent;
   window.EJS_backgroundColor = "#000000";
   window.EJS_startOnLoaded = false;          // a tap on "Play" unlocks sound on iPhone
-  window.EJS_startButtonName = "Tap to play";
-  window.EJS_language = "en-US";
+  window.EJS_startButtonName = "Touche pour jouer";
+  window.EJS_language = "fr-FR";             // emulatorjs/localization/fr-FR.json
   window.EJS_disableAutoLang = false;
   window.EJS_threads = false;
   window.EJS_disableDatabases = true;      // the hub already stores games and cores; don't keep second copies
@@ -65,7 +65,7 @@ async function boot() {
 
   const s = document.createElement("script");
   s.src = "emulatorjs/loader.js";
-  s.onerror = () => show("Couldn't load the emulator", "Check your connection and try again.");
+  s.onerror = () => show("Impossible de charger l'émulateur", "Vérifie ta connexion et réessaie.");
   document.body.appendChild(s);
 }
 
@@ -94,7 +94,7 @@ function pollPads() {
 }
 requestAnimationFrame(pollPads);
 
-boot().catch(err => { console.error(err); show("Something went wrong", String(err && err.message || err)); });
+boot().catch(err => { console.error(err); show("Une erreur s'est produite", String(err && err.message || err)); });
 </script>
 </body>
 </html>

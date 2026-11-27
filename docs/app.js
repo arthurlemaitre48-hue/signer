@@ -46,14 +46,14 @@ function hexToHue(hex) {
 }
 
 function ago(ts) {
-  if (!ts) return "Not played yet";
+  if (!ts) return "Pas encore joué";
   const s = (Date.now() - ts) / 1000;
-  if (s < 60) return "Played just now";
-  if (s < 3600) return `Played ${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `Played ${Math.floor(s / 3600)} h ago`;
-  if (s < 86400 * 2) return "Played yesterday";
-  if (s < 86400 * 30) return `Played ${Math.floor(s / 86400)} days ago`;
-  return "Played " + new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  if (s < 60) return "Joué à l'instant";
+  if (s < 3600) return `Joué il y a ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `Joué il y a ${Math.floor(s / 3600)} h`;
+  if (s < 86400 * 2) return "Joué hier";
+  if (s < 86400 * 30) return `Joué il y a ${Math.floor(s / 86400)} jours`;
+  return "Joué le " + new Date(ts).toLocaleDateString("fr-FR", { month: "short", day: "numeric" });
 }
 
 /** "Legend of Zelda, The - The Minish Cap (USA) [!].gba" -> "The Legend of Zelda: The Minish Cap" */
@@ -97,11 +97,9 @@ function sound(kind) {
 
 /* ------------------------------------------------------------------ state */
 const BUILTINS = [
-  { id: "builtin-melonx", kind: "app", builtin: true, system: "switch", name: "MeloNX", url: "melonx://", guide: "switch", site: "https://melonx.org", blurb: "Opens the MeloNX app · Switch games" },
-  { id: "builtin-icube", kind: "app", builtin: true, system: "gc", name: "iCube", url: "shortcuts://run-shortcut?name=iCube", guide: "gamecube", site: "https://icube-emu.com", blurb: "Opens iCube · GameCube & Wii (your own games)", viaShortcut: "iCube" },
-  { id: "builtin-madeira", kind: "app", builtin: true, system: "pc", name: "Madeira", url: "madeira://", guide: "madeira", site: "https://github.com/willfaust/Madeira", blurb: "Opens the Madeira app · Windows games" },
-  { id: "builtin-xcloud", kind: "link", builtin: true, system: "pc", name: "Xbox Cloud Gaming", url: "https://www.xbox.com/play", blurb: "Stream PC & Xbox games · xbox.com/play" },
-  { id: "builtin-gfn", kind: "link", builtin: true, system: "pc", name: "GeForce NOW", url: "https://play.geforcenow.com", blurb: "Stream your Steam & Epic games" },
+  { id: "builtin-icube", kind: "app", builtin: true, system: "gc", name: "iCube", url: "shortcuts://run-shortcut?name=iCube", guide: "gamecube", site: "https://icube-emu.com", blurb: "Ouvre iCube · GameCube et Wii (tes propres jeux)", viaShortcut: "iCube" },
+  { id: "builtin-xcloud", kind: "link", builtin: true, system: "pc", name: "Xbox Cloud Gaming", url: "https://www.xbox.com/play", blurb: "Jeux PC et Xbox en streaming · xbox.com/play" },
+  { id: "builtin-gfn", kind: "link", builtin: true, system: "pc", name: "GeForce NOW", url: "https://play.geforcenow.com", blurb: "Tes jeux Steam et Epic en streaming" },
 ];
 
 const state = {
@@ -126,11 +124,11 @@ async function loadAll() {
 
 function itemsFor(tabId) {
   const tab = TABS.find(t => t.id === tabId) || TABS[0];
-  const inTab = it => !tab.systems || tab.systems.includes(it.system);
+  const inTab = it => SYSTEMS[it.system] && (!tab.systems || tab.systems.includes(it.system));
   const mine = state.games.filter(inTab).sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || (b.addedAt || 0) - (a.addedAt || 0));
   const builtins = BUILTINS.filter(b => inTab(b) && !state.hidden.includes(b.id));
   const appTab = !!tab.systems && tab.systems.every(s => SYSTEMS[s].app);
-  const add = { id: "add", kind: "add", system: tab.systems ? tab.systems[0] : null, appTab, name: appTab ? "Add a shortcut" : "Add games" };
+  const add = { id: "add", kind: "add", system: tab.systems ? tab.systems[0] : null, appTab, name: appTab ? "Ajouter un raccourci" : "Ajouter des jeux" };
   // In game tabs with nothing imported yet, "Add games" comes first.
   return mine.length || appTab ? [...mine, ...builtins, add] : [add, ...builtins];
 }
@@ -155,7 +153,7 @@ function coverHTML(item) {
   const sys = SYSTEMS[item.system] || {};
   if (item.kind === "add") {
     return `<div class="cover"><div><div class="plus">${I.plus}</div><div class="lbl">${esc(item.name)}</div>
-      <div class="sub">${item.appTab ? "Make a tile for each game. It opens MeloNX, iCube, Madeira or any app" : (item.system === "dos" ? "Import a PC (DOS) game as a .zip from the Files app" : item.system === "psx" ? "Pick a .chd or .pbp file, or a .zip with .bin and .cue" : "Pick your game files from the Files app")}</div></div></div>`;
+      <div class="sub">${item.appTab ? "Une tuile par jeu, qui ouvre iCube ou une autre app" : (item.system === "dos" ? "Importe un jeu PC (DOS) en .zip depuis l'app Fichiers" : item.system === "psx" ? "Un fichier .chd ou .pbp, ou un .zip avec .bin et .cue" : "Choisis tes fichiers de jeux dans l'app Fichiers")}</div></div></div>`;
   }
   const img = imagesFor(item);
   let imgs = "", cls = "";
@@ -210,7 +208,7 @@ function renderLibrary() {
     .filter(g => !q || g.name.toLowerCase().includes(q) || (SYSTEMS[g.system]?.label || "").toLowerCase().includes(q))
     .sort((a, b) => a.name.localeCompare(b.name));
   if (!list.length) {
-    $("#grid").innerHTML = `<p class="empty-note">${state.games.length ? "No matches." : "Your library is empty.<br>Tap <b>+</b> to add your games."}</p>`;
+    $("#grid").innerHTML = `<p class="empty-note">${state.games.length ? "Aucun résultat." : "Ta bibliothèque est vide.<br>Appuie sur <b>+</b> pour ajouter tes jeux."}</p>`;
     return;
   }
   const recent = q ? [] : [...state.games].filter(g => g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 8);
@@ -221,7 +219,7 @@ function renderLibrary() {
       <div class="sb">${esc(g.kind === "link" ? hostOf(g.url) : ago(g.lastPlayed))}</div>
     </button>`;
   let html = "";
-  if (recent.length) html += `<section class="shelf"><h4>Recently played</h4><div class="row-scroll">${recent.map(item).join("")}</div></section>`;
+  if (recent.length) html += `<section class="shelf"><h4>Joués récemment</h4><div class="row-scroll">${recent.map(item).join("")}</div></section>`;
   for (const [id, sys] of Object.entries(SYSTEMS)) {
     const games = list.filter(g => g.system === id);
     if (!games.length) continue;
@@ -244,24 +242,24 @@ function setFocus(i, force) {
   setAccent(it.kind === "add" ? (TABS.find(t => t.id === state.tab)?.accent || "#8f9bff") : colorsFor(it).c);
 
   let meta, label, icon = I.play;
-  if (it.kind === "rom") { meta = ago(it.lastPlayed); label = "Play"; }
-  else if (it.kind === "link") { meta = it.blurb || hostOf(it.url); label = "Open"; icon = I.share; }
-  else if (it.kind === "app") { meta = it.blurb; label = "Open app"; icon = I.play; }
-  else { meta = it.appTab ? "Launch other apps from your hub" : "Your games stay on this phone"; label = it.appTab ? "Add shortcut" : "Add games"; icon = I.plus; }
-  const pill = it.kind === "add" ? "NEW" : (sys?.short || "");
-  const img = it.kind === "add" ? {} : imagesFor(it);
-  setBackdrop(img.snap || img.title || img.box || null);
+  if (it.kind === "rom") { meta = ago(it.lastPlayed); label = "Jouer"; }
+  else if (it.kind === "link") { meta = it.blurb || hostOf(it.url); label = "Ouvrir"; icon = I.share; }
+  else if (it.kind === "app") { meta = it.blurb; label = "Ouvrir l'app"; icon = I.play; }
+  else { meta = it.appTab ? "Lance tes autres apps depuis ton hub" : "Tes jeux restent sur ce téléphone"; label = it.appTab ? "Ajouter" : "Ajouter des jeux"; icon = I.plus; }
+  const pill = it.kind === "add" ? "NOUVEAU" : (sys?.short || "");
+  setHero(it.kind === "add" ? null : it);
 
   const details = $("#details");
   details.classList.remove("fade-swap"); void details.offsetWidth; details.classList.add("fade-swap");
   $("#meta").innerHTML = `<span class="pill">${esc(pill)}</span><span>${esc(meta)}</span>`;
-  $("#title").textContent = it.kind === "add" ? (it.appTab ? "Add a shortcut" : "Add your games") : it.name;
+  $("#title").textContent = it.kind === "add" ? (it.appTab ? "Ajoute un raccourci" : (state.games.length ? "Ajoute des jeux" : "Bienvenue")) : it.name;
+  $("#title").classList.toggle("long", $("#title").textContent.length > 22);
   $("#btnPlay").innerHTML = `${icon}<span>${label}</span>`;
   $("#btnMore").style.visibility = it.kind === "add" ? "hidden" : "visible";
 }
 
 function hostOf(url) {
-  try { const u = new URL(url); return u.protocol.startsWith("http") ? u.host.replace(/^www\./, "") : (u.protocol === "shortcuts:" ? "Runs an iOS Shortcut" : "Opens an app"); } catch { return "Shortcut"; }
+  try { const u = new URL(url); return u.protocol.startsWith("http") ? u.host.replace(/^www\./, "") : (u.protocol === "shortcuts:" ? "Lance un raccourci iOS" : "Ouvre une app"); } catch { return "Raccourci"; }
 }
 
 function gapPx() { return parseFloat(getComputedStyle(carousel).columnGap) || 18; }
@@ -277,8 +275,8 @@ function layoutTiles() {
     const t = tiles[i];
     const d = (t.offsetLeft + t.offsetWidth / 2 - center) / step;
     const ad = Math.abs(d);
-    t.style.setProperty("--s", (1 - Math.min(ad, 1) * 0.14).toFixed(3));
-    t.style.setProperty("--o", (1 - Math.min(ad, 1.3) * 0.42).toFixed(3));
+    t.style.setProperty("--s", (1 - Math.min(ad, 1) * 0.12).toFixed(3));
+    t.style.setProperty("--o", (1 - Math.min(ad, 1.6) * 0.38).toFixed(3));
     if (ad < bestD) { bestD = ad; best = i; }
   }
   if (best !== state.focus) setFocus(best);
@@ -287,19 +285,18 @@ carousel.addEventListener("scroll", () => {
   if (layoutRaf) return;
   layoutRaf = requestAnimationFrame(() => { layoutRaf = 0; layoutTiles(); });
 }, { passive: true });
-// Size the cover tiles to the space actually available (Safari bars, banners, landscape).
-const stage = $(".stage");
+// Size the cover row from the screen: portrait covers, smaller in landscape and on short screens.
 let lastTile = 0;
 function fitTiles() {
-  const h = stage.clientHeight;
-  if (!h) return;
-  const tile = Math.round(Math.max(120, Math.min(innerWidth * 0.64, 300, h - 50)));
+  const landscape = innerWidth > innerHeight && innerHeight < 560;
+  const tile = Math.round(landscape
+    ? Math.max(84, Math.min(innerHeight * 0.3, 150))
+    : Math.max(104, Math.min(innerWidth * 0.36, innerHeight * 0.21, 176)));
   if (tile === lastTile) return;
   lastTile = tile;
   $("#home").style.setProperty("--tile", tile + "px");
   requestAnimationFrame(() => { scrollToIndex(state.focus, false); layoutTiles(); });
 }
-new ResizeObserver(fitTiles).observe(stage);
 window.addEventListener("resize", () => { fitTiles(); scrollToIndex(state.focus, false); layoutTiles(); });
 
 function scrollToIndex(i, smooth = true) {
@@ -339,10 +336,10 @@ async function refresh(keepId) {
 /* ------------------------------------------------------------------ clock */
 function tick() {
   const d = new Date();
-  $("#time").textContent = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, "");
-  $("#date").textContent = d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+  $("#time").textContent = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  $("#date").textContent = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   const h = d.getHours();
-  const part = h < 5 ? "Late night session" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  const part = h < 5 ? "Petite session de nuit" : h < 18 ? "Bonjour" : "Bonsoir";
   $("#greeting").innerHTML = state.name ? `${part}, <b>${esc(state.name)}</b>` : part;
 }
 
@@ -356,18 +353,45 @@ function activate(it) {
   if (it.kind === "add") return it.appTab ? openShortcutForm(it.system) : openAdd();
 }
 
-/* ------------------------------------------------------------------ home backdrop */
-// The focused game's screenshot, blurred behind the home screen.
-const backdrops = [...document.querySelectorAll(".backdrop img")];
-let backdropUrl = null, backdropFront = 0;
-function setBackdrop(url) {
-  if (url === backdropUrl) return;
-  backdropUrl = url;
-  const next = backdrops[1 - backdropFront], cur = backdrops[backdropFront];
-  if (!url) { cur.classList.remove("on"); next.classList.remove("on"); return; }
-  next.onload = () => { if (backdropUrl !== url) return; next.classList.add("on"); cur.classList.remove("on"); backdropFront = 1 - backdropFront; };
-  next.onerror = () => {};
-  next.src = url;
+/* ------------------------------------------------------------------ hero artwork */
+// The focused game's artwork fills the top of the home screen and drifts slowly.
+// Gameplay screenshots are shown crisp; box art alone becomes a soft colour field;
+// games without pictures get their generated scene. Two layers crossfade.
+const heroLayers = [...document.querySelectorAll(".hero-layer")];
+let heroKey = null, heroFront = 0;
+
+function heroFor(it) {
+  const wall = state.covers.get("__wallpaper");
+  if (!it || it.kind === "add") {
+    return wall ? { key: "wall:" + wall, html: `<img src="${wall}" alt="">` }
+                : { key: "default", html: sceneSVG("welcome", 255, 20) };
+  }
+  const img = imagesFor(it);
+  if (img.custom) return { key: "c:" + img.box, html: `<img src="${img.box}" alt="">` };
+  const shot = img.snap || img.title;
+  if (shot) return { key: shot, html: `<img class="pixel" src="${esc(shot)}" alt="">` };
+  if (img.box) return { key: img.box, html: `<img class="soft" src="${esc(img.box)}" alt="">` };
+  if (wall && it.kind !== "rom") return { key: "wall:" + wall, html: `<img src="${wall}" alt="">` };
+  const sys = SYSTEMS[it.system] || {};
+  return { key: "s:" + it.id, html: sceneSVG(it.id + "|" + it.name, sys.accent ? hexToHue(sys.accent) : 230, hash(it.name + "|" + it.system)) };
+}
+
+function setHero(it) {
+  const { key, html } = heroFor(it);
+  if (key === heroKey) return;
+  heroKey = key;
+  const next = heroLayers[1 - heroFront], cur = heroLayers[heroFront];
+  next.innerHTML = html;
+  const show = () => {
+    if (heroKey !== key) return;
+    next.classList.add("on"); cur.classList.remove("on");
+    heroFront = 1 - heroFront;
+  };
+  const im = next.querySelector("img");
+  if (im && !im.complete) {
+    im.onload = show;
+    im.onerror = () => { if (heroKey === key) { next.innerHTML = sceneSVG("fallback|" + key, 240, hash(key)); show(); } };
+  } else show();
 }
 
 /* ------------------------------------------------------------------ game page */
@@ -385,19 +409,19 @@ function openGame(it) {
   const shots = img.shots;
   const facts = [];
   if (it.kind === "rom") {
-    facts.push(["System", sys.label], ["Played", it.plays ? `${it.plays} time${it.plays === 1 ? "" : "s"} · ${ago(it.lastPlayed).replace(/^Played /, "")}` : "Not yet"]);
-    if (it.hb) facts.push(["Made by", it.hb.dev || "Unknown"], ["License", it.hb.license]);
-    if (it.system === "dos") facts.push(["Starts", it.isBundle ? "From the game bundle" : (it.dosExe || "Not set")]);
-    if (it.fileName) facts.push(["File", it.fileName]);
-    if (it.size) facts.push(["Size", fmtSize(it.size)]);
+    facts.push(["Console", sys.label], ["Parties", it.plays ? `${it.plays} fois · ${ago(it.lastPlayed).replace(/^Joué /, "")}` : "Pas encore"]);
+    if (it.hb) facts.push(["Créé par", it.hb.dev || "Inconnu"], ["Licence", it.hb.license]);
+    if (it.system === "dos") facts.push(["Lance", it.isBundle ? "Depuis le paquet du jeu" : (it.dosExe || "Pas choisi")]);
+    if (it.fileName) facts.push(["Fichier", it.fileName]);
+    if (it.size) facts.push(["Taille", fmtSize(it.size)]);
   } else {
-    facts.push(["Opens", it.kind === "app" ? `the ${it.name} app` : hostOf(it.url)], ["Section", sys.label]);
+    facts.push(["Ouvre", it.kind === "app" ? `l'app ${it.name}` : hostOf(it.url)], ["Onglet", sys.label]);
   }
-  const label = it.kind === "rom" ? "Play" : it.kind === "app" ? "Open app" : "Open";
+  const label = it.kind === "rom" ? "Jouer" : it.kind === "app" ? "Ouvrir l'app" : "Ouvrir";
   gpage.style.setProperty("--accent", sys.accent || "#8f9bff");
   gpage.innerHTML = `
     <div class="gp-hero ${hero ? "shot" : ""}">${hero ? `<img src="${esc(hero)}" alt="">` : scene}<div class="gp-fade"></div></div>
-    <button class="gp-back" aria-label="Back">${I.back}</button>
+    <button class="gp-back" aria-label="Retour">${I.back}</button>
     <div class="gp-body">
       <div class="gp-head">
         <div class="gp-box">${coverHTML(it)}</div>
@@ -407,9 +431,9 @@ function openGame(it) {
         <button class="btn-play big" data-gp="play">${it.kind === "rom" ? I.play : I.share}<span>${label}</span></button>
         <button class="btn-round" data-gp="more" aria-label="Options">${I.dots}</button>
       </div>
-      ${shots.length ? `<h4>Screenshots</h4><div class="gp-shots">${shots.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>` : ""}
-      ${it.kind === "app" ? `<button class="btn-wide ghost" data-gp="guide">How to install ${esc(it.name)}</button>` : ""}
-      <h4>Details</h4>
+      ${shots.length ? `<h4>Captures d'écran</h4><div class="gp-shots">${shots.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>` : ""}
+      ${it.kind === "app" ? `<button class="btn-wide ghost" data-gp="guide">Comment installer ${esc(it.name)}</button>` : ""}
+      <h4>Infos</h4>
       <dl class="gp-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
     </div>`;
   gpage.scrollTop = 0;
@@ -436,7 +460,7 @@ gpage.addEventListener("click", e => {
 gpage.addEventListener("error", e => { if (e.target.tagName === "IMG" && !e.target.closest(".cover")) e.target.remove(); }, true);
 
 function fmtSize(n) {
-  return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB";
+  return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " Ko" : (n / 1048576).toFixed(1).replace(".", ",") + " Mo";
 }
 
 const player = $("#player"), frame = $("#frame");
@@ -448,13 +472,13 @@ async function play(game) {
   game.plays = (game.plays || 0) + 1;
   await db.put("games", game);
   player.classList.add("open");
-  $("#homePill").innerHTML = `${I.back}<span>Home</span>`;
+  $("#homePill").innerHTML = `${I.back}<span>Accueil</span>`;
   frame.src = (game.system === "dos" ? "dos.html" : "play.html") + "?id=" + encodeURIComponent(game.id);
   stopPad();
 }
 
 async function closePlayer() {
-  $("#homePill").innerHTML = `<span>Saving…</span>`;
+  $("#homePill").innerHTML = `<span>Sauvegarde…</span>`;
   let saving = null;
   try { saving = frame.contentWindow.gamehubFlushSaves && frame.contentWindow.gamehubFlushSaves(); } catch {}
   // Wait for the save to finish (PC games save asynchronously), but never more than 4 seconds.
@@ -469,8 +493,8 @@ async function closePlayer() {
 $("#homePill").addEventListener("click", () => {
   if (Date.now() - exitArmed < 2200) { exitArmed = 0; closePlayer(); return; }
   exitArmed = Date.now();
-  $("#homePill").innerHTML = `${I.back}<span>Tap again to exit</span>`;
-  setTimeout(() => { if (exitArmed && Date.now() - exitArmed >= 2200) $("#homePill").innerHTML = `${I.back}<span>Home</span>`; }, 2300);
+  $("#homePill").innerHTML = `${I.back}<span>Appuie encore pour quitter</span>`;
+  setTimeout(() => { if (exitArmed && Date.now() - exitArmed >= 2200) $("#homePill").innerHTML = `${I.back}<span>Accueil</span>`; }, 2300);
 });
 
 window.addEventListener("message", e => {
@@ -490,14 +514,14 @@ function openApp(it) {
     document.removeEventListener("visibilitychange", onHide);
     window.removeEventListener("pagehide", onHide);
     if (left) return;
-    openSheet(`<h3>Open ${esc(it.name)}?</h3>
+    openSheet(`<h3>Ouvrir ${esc(it.name)} ?</h3>
       <p class="lead">${it.viaShortcut
-        ? `This tile runs an iOS Shortcut called <b>${esc(it.viaShortcut)}</b>. Make it once: open the <b>Shortcuts</b> app, tap <b>+</b>, add <b>Open App</b>, pick ${esc(it.name)}, and name the shortcut <b>${esc(it.viaShortcut)}</b>. ${esc(it.name)} itself isn't on the App Store, so it has to be installed with a computer first.`
-        : `If nothing happened, ${esc(it.name)} isn't installed on this iPhone yet. It isn't on the App Store, so it has to be sideloaded and needs JIT.`}</p>
+        ? `Cette tuile lance un raccourci iOS appelé <b>${esc(it.viaShortcut)}</b>. Crée-le une fois : ouvre l'app <b>Raccourcis</b>, appuie sur <b>+</b>, ajoute <b>Ouvrir l'app</b>, choisis ${esc(it.name)} et nomme le raccourci <b>${esc(it.viaShortcut)}</b>. ${esc(it.name)} n'est pas sur l'App Store : il faut d'abord l'installer avec un ordinateur.`
+        : `Si rien ne s'est passé, ${esc(it.name)} n'est pas encore installé sur cet iPhone. Il n'est pas sur l'App Store : il faut l'installer avec un ordinateur, et il a besoin du JIT.`}</p>
       <div class="list">
-        ${row("guide", I.book, "How to install " + esc(it.name), "Step by step")}
-        ${row("site", I.link, "Official download page", esc(it.site.replace(/^https:\/\//, "")))}
-        ${row("again", I.play, "Try again", "Opens " + esc(it.url))}
+        ${row("guide", I.book, "Comment installer " + esc(it.name), "Pas à pas")}
+        ${row("site", I.link, "Page de téléchargement officielle", esc(it.site.replace(/^https:\/\//, "")))}
+        ${row("again", I.play, "Réessayer", "Ouvre " + esc(it.url))}
       </div>`);
     sheet.querySelector('[data-act="guide"]').onclick = () => openGuide(it.guide);
     sheet.querySelector('[data-act="site"]').onclick = () => { window.open(it.site, "_blank", "noopener"); closeSheet(); };
@@ -556,16 +580,16 @@ const row = (act, icon, title, sub, extra = "") =>
 function openAdd() {
   sound("select");
   openSheet(`
-    <h3>Add to your hub</h3>
-    <p class="lead">Games you import stay on this phone. Only use games you own or free homebrew.</p>
+    <h3>Ajouter à ton hub</h3>
+    <p class="lead">Les jeux que tu importes restent sur ce téléphone. Utilise seulement des jeux que tu possèdes, ou des jeux gratuits.</p>
     <div class="list">
-      ${row("import", I.folder, "Import game files", "Game Boy, GBA, DS, N64, PS1, NES, SNES, or a PC (DOS) game in a .zip")}
-      ${row("free", I.gift, "Get free games", "Legal fan-made Game Boy games, one tap")}
-      ${row("shortcut", I.link, "Add an app or website shortcut", "Delta, MeloNX, cloud gaming, any link or iOS Shortcut")}
+      ${row("import", I.folder, "Importer des fichiers de jeux", "Game Boy, GBA, DS, N64, PS1, NES, SNES, ou un jeu PC (DOS) en .zip")}
+      ${row("free", I.gift, "Jeux gratuits", "Des jeux Game Boy légaux faits par des fans, en un clic")}
+      ${row("shortcut", I.link, "Ajouter un raccourci (app ou site)", "iCube, cloud gaming, un lien ou un raccourci iOS")}
     </div>`);
   sheet.querySelector('[data-act="import"]').onclick = () => { closeSheet(); $("#filePicker").click(); };
   sheet.querySelector('[data-act="free"]').onclick = () => { closeSheet(); setView("free"); };
-  sheet.querySelector('[data-act="shortcut"]').onclick = () => openShortcutForm(TABS.find(t => t.id === state.tab)?.systems?.[0] || "switch");
+  sheet.querySelector('[data-act="shortcut"]').onclick = () => openShortcutForm(TABS.find(t => t.id === state.tab)?.systems?.[0] || "gc");
 }
 
 function segHTML(name, options, value) {
@@ -589,27 +613,25 @@ function openShortcutForm(defaultSystem, existing) {
     else { type = "app"; value = existing.url; }
   }
   const hints = {
-    web: ["Website address", "https://www.xbox.com/play"],
-    app: ["App link", "melonx://  ·  madeira://  ·  or a Delta game link"],
-    shortcut: ["Shortcut name", "e.g. MeloNX (made in the Shortcuts app)"],
+    web: ["Adresse du site", "https://www.xbox.com/play"],
+    app: ["Lien d'app", "ex. un lien de jeu Delta"],
+    shortcut: ["Nom du raccourci", "ex. iCube (créé dans l'app Raccourcis)"],
   };
   openSheet(`
-    <h3>${existing ? "Edit shortcut" : "New shortcut"}</h3>
-    <p class="lead">Tiles can open a website, jump into another app with an app link, or run an iOS Shortcut. A Shortcut with <b>Open App</b> can launch any app, MeloNX included.</p>
-    <div class="field"><label>Name</label><input id="fName" placeholder="Zelda: Tears (MeloNX)" value="${esc(existing?.name || "")}"></div>
-    <div class="field"><label>Opens</label></div>
-    ${segHTML("type", [["web", "Website"], ["app", "App link"], ["shortcut", "iOS Shortcut"]], type)}
-    <div class="field"><label>Quick pick</label></div>
+    <h3>${existing ? "Modifier le raccourci" : "Nouveau raccourci"}</h3>
+    <p class="lead">Une tuile peut ouvrir un site, une autre app avec un lien d'app, ou lancer un raccourci iOS. Un raccourci avec <b>Ouvrir l'app</b> peut lancer n'importe quelle app.</p>
+    <div class="field"><label>Nom</label><input id="fName" placeholder="ex. Mario Sunshine" value="${esc(existing?.name || "")}"></div>
+    <div class="field"><label>Ouvre</label></div>
+    ${segHTML("type", [["web", "Site web"], ["app", "Lien d'app"], ["shortcut", "Raccourci iOS"]], type)}
+    <div class="field"><label>Choix rapide</label></div>
     <div class="seg" id="quick">
-      <button type="button" data-q="MeloNX|melonx://|switch">MeloNX</button>
-      <button type="button" data-q="Madeira|madeira://|pc">Madeira</button>
       <button type="button" data-q="iCube|iCube|gc|shortcut">iCube</button>
       <button type="button" data-q="Xbox Cloud|https://www.xbox.com/play|pc">Xbox Cloud</button>
     </div>
     <div class="field"><label id="fValLbl">${hints[type][0]}</label><input id="fVal" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(hints[type][1])}" value="${esc(value)}"></div>
-    <div class="field"><label>Show it under</label></div>
-    ${segHTML("system", sysOptions, existing?.system || defaultSystem || "switch")}
-    <button class="btn-wide" id="fSave">${existing ? "Save" : "Add to hub"}</button>`);
+    <div class="field"><label>Afficher dans l'onglet</label></div>
+    ${segHTML("system", sysOptions, existing?.system || defaultSystem || "gc")}
+    <button class="btn-wide" id="fSave">${existing ? "Enregistrer" : "Ajouter au hub"}</button>`);
   wireSegs(sheet);
   $("#quick").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
@@ -618,7 +640,7 @@ function openShortcutForm(defaultSystem, existing) {
     typeBtn.click();
     $("#fVal").value = url;
     sheet.querySelector(`.seg[data-seg="system"] button[data-v="${sysId}"]`).click();
-    if (!$("#fName").value.trim()) { $("#fName").placeholder = "Game name, e.g. Zelda"; $("#fName").focus(); }
+    if (!$("#fName").value.trim()) { $("#fName").placeholder = "Nom du jeu, ex. Zelda"; $("#fName").focus(); }
   });
   sheet.querySelector('.seg[data-seg="type"]').addEventListener("change", e => {
     $("#fValLbl").textContent = hints[e.detail][0];
@@ -628,14 +650,14 @@ function openShortcutForm(defaultSystem, existing) {
     const name = $("#fName").value.trim();
     let v = $("#fVal").value.trim();
     const t = segVal(sheet, "type"), system = segVal(sheet, "system");
-    if (!name || !v) { toast("Add a name and where it opens"); return; }
+    if (!name || !v) { toast("Ajoute un nom et ce que la tuile ouvre"); return; }
     let url = v;
     if (t === "shortcut") url = "shortcuts://run-shortcut?name=" + encodeURIComponent(v);
     else if (t === "web" && !/^https?:\/\//i.test(v)) url = "https://" + v;
     const rec = Object.assign(existing || { id: uid(), kind: "link", addedAt: Date.now() }, { name, url, system });
     await db.put("games", rec);
     closeSheet();
-    toast(existing ? "Saved" : "Shortcut added");
+    toast(existing ? "Enregistré" : "Raccourci ajouté");
     const tab = TABS.find(x => x.systems && x.systems.includes(system));
     if (!existing && tab && state.tab !== "all") state.tab = tab.id;
     await refresh(rec.id);
@@ -645,7 +667,7 @@ function openShortcutForm(defaultSystem, existing) {
 function formSheet(title, label, value, onSave) {
   openSheet(`<h3>${esc(title)}</h3>
     <div class="field"><label>${esc(label)}</label><input id="fOne" value="${esc(value)}"></div>
-    <button class="btn-wide" id="fOneSave">Save</button>`);
+    <button class="btn-wide" id="fOneSave">Enregistrer</button>`);
   setTimeout(() => $("#fOne")?.focus(), 350);
   $("#fOneSave").onclick = async () => { const v = $("#fOne").value.trim(); if (!v) return; closeSheet(); await onSave(v); };
 }
@@ -655,62 +677,71 @@ function openOptions(it) {
   if (!it || it.kind === "add") return;
   sound("tab");
   if (it.builtin) {
-    openSheet(`<h3>${esc(it.name)}</h3><p class="lead">This tile comes with Game Hub.</p>
-      <div class="list">${row("hide", I.eye, "Hide this tile", "Bring it back from Settings")}</div>`);
+    openSheet(`<h3>${esc(it.name)}</h3><p class="lead">Cette tuile est fournie avec Game Hub.</p>
+      <div class="list">${row("hide", I.eye, "Masquer cette tuile", "Tu peux la remettre dans les Réglages")}</div>`);
     sheet.querySelector('[data-act="hide"]').onclick = async () => {
       state.hidden.push(it.id); await setSetting("hidden", state.hidden); closeSheet(); refresh();
     };
     return;
   }
   const sys = SYSTEMS[it.system];
-  const rows = [row("rename", I.pencil, "Rename")];
-  if (it.kind === "link") rows.push(row("edit", I.link, "Edit shortcut", esc(it.url)));
-  rows.push(row("web", I.search, "Find a cover online", "Opens an image search. Long-press one, then Save to Photos"));
-  rows.push(row("cover", I.image, "Choose cover from Photos", "Box art you saved, screenshots, anything"));
-  if (it.kind === "rom" && hasCatalogue(it.system)) rows.push(row("art", I.wand, "Find box art again", "Matches the game by its name"));
-  if (state.covers.has(it.id) || it.art) rows.push(row("plain", I.swap, "Use the generated artwork"));
-  if (it.system === "dos" && !it.isBundle) rows.push(row("exe", I.play, "Change startup program", esc(it.dosExe || "")));
-  if (it.kind === "rom" && it.system !== "dos") rows.push(row("system", I.swap, "Change system", sys?.label));
-  rows.push(row("delete", I.trash, "Remove from Game Hub", it.kind === "rom" ? "Deletes the game file from this hub" : "", "danger"));
+  const rows = [row("rename", I.pencil, "Renommer")];
+  if (it.kind === "link") rows.push(row("edit", I.link, "Modifier le raccourci", esc(it.url)));
+  rows.push(row("web", I.search, "Trouver une jaquette en ligne", "Ouvre une recherche d'images. Appuie longtemps sur une image, puis Enregistrer dans Photos"));
+  rows.push(row("cover", I.image, "Choisir une jaquette dans Photos", "Une jaquette enregistrée, une capture, ce que tu veux"));
+  if (it.kind === "rom" && hasCatalogue(it.system)) rows.push(row("art", I.wand, "Rechercher la jaquette", "Trouve le jeu d'après son nom"));
+  if (state.covers.has(it.id) || it.art) rows.push(row("plain", I.swap, "Utiliser l'illustration générée"));
+  if (it.system === "dos" && !it.isBundle) rows.push(row("exe", I.play, "Changer le programme de lancement", esc(it.dosExe || "")));
+  if (it.kind === "rom" && it.system !== "dos") rows.push(row("system", I.swap, "Changer de console", sys?.label));
+  rows.push(row("delete", I.trash, "Retirer de Game Hub", it.kind === "rom" ? "Supprime le fichier du jeu de ce hub" : "", "danger"));
   openSheet(`<h3>${esc(it.name)}</h3><p class="lead">${esc(sys?.label || "")}${it.fileName ? " · " + esc(it.fileName) : ""}${it.size ? " · " + fmtSize(it.size) : ""}</p>
     <div class="list">${rows.join("")}</div>`);
   const on = (act, fn) => { const b = sheet.querySelector(`[data-act="${act}"]`); if (b) b.onclick = fn; };
-  on("rename", () => formSheet("Rename", "Name", it.name, async v => { it.name = v; it.renamed = true; await db.put("games", it); afterEdit(it); }));
+  on("rename", () => formSheet("Renommer", "Nom", it.name, async v => { it.name = v; it.renamed = true; await db.put("games", it); afterEdit(it); }));
   on("edit", () => openShortcutForm(it.system, it));
   on("exe", async () => {
     const rom = await db.get("roms", it.id);
     const names = rom ? await zipNames(rom.blob).catch(() => []) : [];
     const exe = await pickProgram(names, it.fileName || it.name);
-    if (exe) { it.dosExe = exe; await db.put("games", it); toast("Startup program saved"); afterEdit(it); }
+    if (exe) { it.dosExe = exe; await db.put("games", it); toast("Programme de lancement enregistré"); afterEdit(it); }
   });
   on("cover", () => { coverTarget = it; closeSheet(); $("#coverPicker").click(); });
   on("web", () => {
-    const what = it.system === "pc" ? "game cover art" : `${sys?.label || ""} box art`;
+    const what = it.system === "pc" ? "jaquette jeu" : `${sys?.label || ""} jaquette`;
     window.open("https://www.google.com/search?tbm=isch&q=" + encodeURIComponent(`${it.name} ${what}`), "_blank", "noopener");
     closeSheet();
-    toast("Save an image, then pick “Choose cover from Photos”");
+    toast("Enregistre une image, puis choisis « Choisir une jaquette dans Photos »");
   });
   on("art", async () => { closeSheet(); await db.del("covers", it.id); await lookUpArt(it, true); });
   on("plain", async () => { await db.del("covers", it.id); it.art = null; it.artV = ART_VERSION; it.noArt = true; await db.put("games", it); closeSheet(); afterEdit(it); });
   on("system", () => {
     const opts = Object.entries(SYSTEMS).filter(([, s]) => !s.app && !s.dos);
-    openSheet(`<h3>Change system</h3><p class="lead">Pick the console this game is for.</p>${segHTML("sys", opts.map(([id, s]) => [id, s.label]), it.system)}<button class="btn-wide" id="sysSave">Save</button>`);
+    openSheet(`<h3>Changer de console</h3><p class="lead">Choisis la console de ce jeu.</p>${segHTML("sys", opts.map(([id, s]) => [id, s.label]), it.system)}<button class="btn-wide" id="sysSave">Enregistrer</button>`);
     wireSegs(sheet);
     $("#sysSave").onclick = async () => { it.system = segVal(sheet, "sys"); it.art = null; it.artV = 0; it.noArt = false; await db.put("games", it); closeSheet(); await lookUpArt(it); };
   });
   on("delete", async () => {
-    if (!confirm(`Remove “${it.name}”?`)) return;
+    if (!confirm(`Retirer « ${it.name} » ?`)) return;
     await db.del("games", it.id); await db.del("roms", it.id); await db.del("covers", it.id); await db.del("saves", it.id);
-    closeSheet(); closeGame(); toast("Removed"); refresh();
+    closeSheet(); closeGame(); toast("Jeu retiré"); refresh();
   });
 }
+
+$("#wallpaperPicker").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  await db.put("covers", { id: "__wallpaper", blob: await downscale(f, 1800) });
+  heroKey = null;
+  toast("Fond d'écran mis à jour");
+  refresh();
+});
 
 $("#coverPicker").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = "";
   if (!f || !coverTarget) return;
   const blob = await downscale(f, 900);
   await db.put("covers", { id: coverTarget.id, blob });
-  toast("Cover updated");
+  toast("Jaquette mise à jour");
   const it = coverTarget; coverTarget = null;
   afterEdit(it);
 });
@@ -736,7 +767,7 @@ $("#filePicker").addEventListener("change", async e => {
     if (rec) { added++; last = rec; }
   }
   if (!added) return;
-  toast(added === 1 ? `Added ${last.name}` : `Added ${added} games`);
+  toast(added === 1 ? `${last.name} ajouté` : `${added} jeux ajoutés`);
   const tab = TABS.find(t => t.systems && t.systems.includes(last.system));
   if (state.tab !== "all" && tab) state.tab = tab.id;
   await refresh(last.id);
@@ -793,9 +824,9 @@ function pickProgram(names, zipName) {
   return new Promise(resolve => {
     let done = false;
     const finish = v => { if (!done) { done = true; resolve(v); } };
-    openSheet(`<h3>Which program starts the game?</h3>
-      <p class="lead">This is a PC game. Pick the file that launches it. The first one is our best guess.</p>
-      <div class="list">${progs.slice(0, 12).map((n, i) => row("p" + i, i === 0 ? I.play : I.folder, esc(n.split("/").pop()), (n.includes("/") ? esc(n) + " · " : "") + (i === 0 ? "Best guess" : ""))).join("")}</div>`, () => finish(null));
+    openSheet(`<h3>Quel programme lance le jeu ?</h3>
+      <p class="lead">C'est un jeu PC. Choisis le fichier qui le lance. Le premier est notre meilleure idée.</p>
+      <div class="list">${progs.slice(0, 12).map((n, i) => row("p" + i, i === 0 ? I.play : I.folder, esc(n.split("/").pop()), (n.includes("/") ? esc(n) + " · " : "") + (i === 0 ? "Le plus probable" : ""))).join("")}</div>`, () => finish(null));
     progs.slice(0, 12).forEach((n, i) => { sheet.querySelector(`[data-act="p${i}"]`).onclick = () => { finish(n); closeSheet(); }; });
   });
 }
@@ -805,9 +836,9 @@ function askSystem(fileName) {
     let done = false;
     const finish = v => { if (!done) { done = true; resolve(v); } };
     const opts = Object.entries(SYSTEMS).filter(([, s]) => !s.app && !s.dos);
-    openSheet(`<h3>Which console?</h3><p class="lead">We couldn't tell what <b>${esc(fileName)}</b> is for.</p>
+    openSheet(`<h3>Quelle console ?</h3><p class="lead">Impossible de savoir à quelle console correspond <b>${esc(fileName)}</b>.</p>
       <div class="list">${opts.map(([id, s]) => row("s-" + id, `<span style="width:10px;height:10px;border-radius:50%;background:${s.accent}"></span>`, s.label)).join("")}
-      ${row("skip", I.trash, "Skip this file")}</div>`, () => finish(null));
+      ${row("skip", I.trash, "Ignorer ce fichier")}</div>`, () => finish(null));
     for (const [id] of opts) sheet.querySelector(`[data-act="s-${id}"]`).onclick = () => { finish(id); closeSheet(); };
     sheet.querySelector('[data-act="skip"]').onclick = () => { finish(null); closeSheet(); };
   });
@@ -846,10 +877,10 @@ async function lookUpArt(game, announce) {
     game.artV = ART_VERSION;
     game.noArt = false;
     await db.put("games", game);
-    if (announce) toast(game.art ? "Box art found" : "No box art found. Try “Find a cover online”");
+    if (announce) toast(game.art ? "Jaquette trouvée" : "Pas de jaquette trouvée. Essaie « Trouver une jaquette en ligne »");
     afterEdit(game);
   } catch {
-    if (announce) toast("Couldn't look up box art. Check your connection");
+    if (announce) toast("Recherche impossible. Vérifie ta connexion");
   }
 }
 
@@ -880,83 +911,63 @@ async function afterEdit(it) {
 /* ------------------------------------------------------------------ guide + settings */
 function openGuide(section) {
   sound("select");
+  const sec = (id, title, tag, cls, body) =>
+    `<details ${section === id ? "open" : ""} data-g="${id}"><summary>${title}<span class="tag ${cls}">${tag}</span></summary><div class="body">${body}</div></details>`;
   openSheet(`<div class="guide">
-    <h3>Guide</h3><p class="lead">What works on an iPhone, and how to set it up.</p>
-    <details ${section === "install" ? "open" : ""} data-g="install"><summary>Put Game Hub on your Home Screen<span class="tag ok">EASY</span></summary><div class="body">
-      <ol><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b>, then <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Game Hub from the new icon. It runs full screen, with no browser bars.</li></ol>
-      Your games and saves are kept in the Home Screen app. Keep a copy of your game files in the Files app as a backup.</div></details>
-    <details ${section === "retro" ? "open" : ""} data-g="retro"><summary>Add and play games<span class="tag ok">WORKS HERE</span></summary><div class="body">
-      <ul><li>Tap <b>+</b>, then <b>Import game files</b>, and pick <code>.gb .gbc .gba .nds .nes .sfc .smc</code> or <code>.zip</code> files from the Files app.</li>
-      <li><b>Pictures:</b> box art, title screens and screenshots appear automatically for most games, matched by name. If one is missing or wrong, open the game, tap <b>⋯</b>, then <b>Find a cover online</b> or <b>Choose cover from Photos</b>.</li>
-      <li><b>Saves</b> happen automatically. The emulator's menu (top right while playing) also has <b>save states</b>.</li>
-      <li><b>Controllers:</b> pair an Xbox, PlayStation or MFi controller in iPhone Settings, under Bluetooth. Hold <b>Select + Start</b> in a game to come back to the hub.</li>
-      <li><b>DS, N64 and PlayStation</b> games are heavier. Newer iPhones play most of them well.</li>
-      <li><b>PlayStation:</b> use a single <code>.chd</code> or <code>.pbp</code> file, or put the <code>.bin</code> and <code>.cue</code> files together in one <code>.zip</code>. No BIOS needed for most games.</li>
-      <li><b>Controller:</b> in the menus, the D-pad moves, A selects, B goes back, X opens options, Y opens the library, L/R switch tabs.</li></ul></div></details>
-    <details ${section === "gamecube" ? "open" : ""} data-g="gamecube"><summary>GameCube (iCube)<span class="tag hard">ADVANCED</span></summary><div class="body">
-      A web app can't run GameCube games, so the <b>iCube</b> tile in the GameCube tab opens the iCube app. iCube has a mode that works <b>without JIT</b>, so no VPN app is needed. It's slower in that mode: some games run well, others don't.
-      <ol><li>On your Mac, install <b>Sideloadly</b> (it works on Intel Macs too).</li>
-      <li>Download iCube only from its official pages: <a href="https://icube-emu.com" target="_blank" rel="noopener">icube-emu.com</a> or <a href="https://provenance.itch.io/icube" target="_blank" rel="noopener">provenance.itch.io/icube</a>. Copies on other sites can be modified.</li>
-      <li>Plug in your iPhone, open the iCube file in Sideloadly, sign in with your Apple ID, and install.</li>
-      <li>On the iPhone: <b>Settings → General → VPN &amp; Device Management</b>, trust your Apple ID. Then <b>Settings → Privacy &amp; Security → Developer Mode</b>, turn it on, and restart.</li>
-      <li>In the <b>Shortcuts</b> app, tap <b>+</b>, add <b>Open App</b>, pick iCube, and name the shortcut <b>iCube</b>. The Game Hub tile uses it.</li>
-      <li>Put your own GameCube game files (dumped from discs you own) in iCube through the Files app.</li></ol>
-      With a free Apple ID, iCube stops opening after <b>7 days</b>. Plug the iPhone into the Mac and install it again with Sideloadly.</div></details>
-    <details ${section === "big" ? "open" : ""} data-g="big"><summary>PS2, PS3<span class="tag hard">LIMITED</span></summary><div class="body">
-      These consoles are far too heavy to run in a web app, so Game Hub can't play them.
-      <ul>
-      <li><b>PS2:</b> the iPhone options are slow, and most need JIT too.</li>
-      <li><b>PS3:</b> there is no PS3 emulator for iPhone.</li></ul></div></details>
-    <details ${section === "legal" ? "open" : ""} data-g="legal"><summary>Mario 64, Sunshine, GTA: the legal way<span class="tag mid">READ</span></summary><div class="body">
-      <ul><li><b>Super Mario 64:</b> copy your own cartridge with an N64 cartridge reader to get the file, then import it here. Downloading it from a website is piracy.</li>
-      <li><b>Super Mario Sunshine</b> (GameCube): you'd need your own disc copied with a modded Wii, and a GameCube emulator, which needs JIT on iPhone.</li>
-      <li>Nintendo's own way to play these today is on a Switch, with Nintendo Switch Online.</li>
-      <li><b>GTA San Andreas:</b> Rockstar sells it on the <b>App Store</b>. It runs natively on iPhone, with controller support. The Netflix version was removed in December 2025.</li></ul></div></details>
-    <details ${section === "free" ? "open" : ""} data-g="free"><summary>Free games to try<span class="tag ok">LEGAL</span></summary><div class="body">
-      Only play games you own, or games that are free. These are free and legal:
-      <ul><li>Tap the <b>gift icon</b> at the bottom: the <b>Free games</b> shop has 60+ fan-made Game Boy games. Tap <b>Get</b> and they're in your library.</li>
-      <li><a href="https://hh.gbdev.io" target="_blank" rel="noopener"><b>Homebrew Hub</b></a> has many more (GB, GBC, GBA, NES). Download one, then import it here.</li>
-      <li><a href="https://itch.io/games/free/tag-gameboy" target="_blank" rel="noopener"><b>itch.io</b></a> has free Game Boy games made with GB Studio, and free Windows games for Madeira.</li>
-      <li>Your own cartridges can be copied with a USB cartridge reader (for example the GB Operator).</li></ul></div></details>
-    <details ${section === "switch" ? "open" : ""} data-g="switch"><summary>Nintendo Switch (MeloNX)<span class="tag hard">ADVANCED</span></summary><div class="body">
-      No browser can run Switch games, so the <b>MeloNX</b> tile in the Switch tab opens the MeloNX app. MeloNX is free, but it isn't on the App Store: you sideload it, and it needs <b>JIT</b> to run.
-      <ol><li><b>Get MeloNX</b> from its official site, <a href="https://melonx.org" target="_blank" rel="noopener">melonx.org</a>.</li>
-      <li><b>Sideload it</b> with your own free Apple ID using SideStore, AltStore or Sideloadly. A computer is needed once.</li>
-      <li><b>Turn on the Increased Memory Limit</b> entitlement. MeloNX requires it on every device.</li>
-      <li><b>Turn on JIT</b> with StikDebug (plus LocalDevVPN). On iOS 26 with an A15 chip or newer, assign the <code>universal.js</code> script to MeloNX in StikDebug.</li>
-      <li><b>Add your files</b> in MeloNX: keys and firmware dumped from your own Switch, and your own game dumps (.nsp/.xci).</li></ol>
-      <ul><li>Best on newer iPhones with 8 GB RAM or more (iPhone 15 Pro and newer).</li>
-      <li>Apps signed with ESign/KSign enterprise certificates <b>can't get JIT</b>, so MeloNX won't run that way.</li>
-      <li>iOS updates have broken JIT before. Check MeloNX and StikDebug news before updating iOS.</li>
-      <li><b>A tile per game:</b> tap <b>+</b>, then <b>Add an app or website shortcut</b>, tap the <b>MeloNX</b> quick pick, type the game's name, and set a cover. The tile opens MeloNX, and you pick the game there.</li></ul></div></details>
-    <details ${section === "madeira" ? "open" : ""} data-g="madeira"><summary>PC games on iPhone (Madeira)<span class="tag hard">ADVANCED</span></summary><div class="body">
-      <b>Madeira</b> runs real Windows PC games on the iPhone itself, with no jailbreak. The <b>Madeira</b> tile in the PC tab opens it. It's an early research project, so some games run well and others don't run at all.
-      <ol><li><b>Check your phone:</b> it needs <b>iOS 26 or later</b>, and it's developed on recent Pro iPhones.</li>
-      <li><b>Get Madeira</b> only from its official page, <a href="https://github.com/willfaust/Madeira/releases" target="_blank" rel="noopener">github.com/willfaust/Madeira</a>. It isn't on the App Store.</li>
-      <li><b>Sideload it</b> with your free Apple ID (SideStore, AltStore, Sideloadly or Plume). With a free account the app has to be refreshed every 7 days.</li>
-      <li><b>Turn on JIT</b> with StikDebug or Madeira's built-in helper. In the app, JIT and Memory+ should both show green.</li>
-      <li><b>Add games:</b> sign in to Steam (or GOG, EA, itch.io, Epic) inside Madeira. For a game you already have, copy its whole folder into <b>Madeira › wine › drive_c</b> with the Files app, then tap <b>+</b> in Madeira and pick its <code>.exe</code>.</li></ol>
-      Same rule as MeloNX: enterprise-certificate signers (ESign/KSign) can't give it JIT.</div></details>
-    <details ${section === "dos" ? "open" : ""} data-g="dos"><summary>Old PC games (DOS)<span class="tag ok">WORKS HERE</span></summary><div class="body">
-      Game Hub runs 1990s PC games (DOS) right in the app, with on-screen controls.
-      <ol><li>Get the game as a <b>.zip</b> file and save it in the Files app.</li>
-      <li>Tap <b>+</b>, then <b>Import game files</b>, and pick the zip.</li>
-      <li>If it asks, choose the program that starts the game (usually the game's name, not SETUP or INSTALL).</li></ol>
-      <ul><li><b>Controls:</b> arrows, Enter, Esc, Ctrl, Alt, Shift and Space are on screen. Tap the picture to click. The ⌨︎ button opens the keyboard for typing.</li>
-      <li><b>Controller:</b> D-pad moves, A = Enter, B = Esc, X = Ctrl, Y = Space. Hold Select + Start to come back.</li>
-      <li><b>Saves</b> are kept automatically when you leave the game.</li>
-      <li><b>Free and legal to look for:</b> games whose makers released them for free, like <b>Tyrian 2000</b>, <b>One Must Fall 2097</b> and <b>Bio Menace</b>, and the original <b>shareware episodes</b> of games like Doom, Wolfenstein 3D and Commander Keen, which were made to be shared. Download them only from the makers' official pages.</li>
-      <li>Very big games from the late 90s (Windows 95 era) won't run here.</li></ul></div></details>
-    <details ${section === "pc" ? "open" : ""} data-g="pc"><summary>PC games: all options<span class="tag mid">CHOOSE</span></summary><div class="body">
-      <ul><li><b>Madeira</b> runs Windows games on the phone itself. It's the most powerful option, and the hardest to set up (see above).</li>
-      <li><b>Xbox Cloud Gaming</b> (with Game Pass Ultimate) and <b>GeForce NOW</b> (free tier available) stream big games over the internet and run in Safari. Tiles for both are in the PC tab. For full screen, open each once in Safari and use <b>Add to Home Screen</b>.</li>
-      <li><b>Steam Link</b> (App Store) streams games from your own PC over Wi-Fi.</li>
-      <li>GameHub's PC mode only exists on Android. On iPhone, GameHub is just a controller app.</li></ul></div></details>
-    <details ${section === "safety" ? "open" : ""} data-g="safety"><summary>Stay safe<span class="tag mid">READ</span></summary><div class="body">
-      <ul><li>Skip TikTok "free emulator" sites that ask you to install a profile, "verify", or download an IPA from a random domain.</li>
-      <li>Some sites offer an IPA called "Delta" that is actually a Roblox script executor, not the Delta emulator. Get the real Delta from the App Store.</li>
-      <li>Leaked enterprise certificates get revoked all the time and let strangers sign code for your phone. You don't need them for any of this.</li>
-      <li>Download MeloNX and Madeira only from their official pages. Mirror and "IPA library" sites can bundle modified apps.</li></ul></div></details>
+    <h3>Guide</h3><p class="lead">Ce qui marche sur iPhone, et comment l'installer.</p>
+    ${sec("install", "Mettre Game Hub sur l'écran d'accueil", "FACILE", "ok", `
+      <ol><li>Ouvre cette page dans <b>Safari</b>.</li><li>Appuie sur <b>Partager</b>, puis <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li><li>Ouvre Game Hub depuis la nouvelle icône : plein écran, sans barre Safari.</li></ol>
+      Tes jeux et sauvegardes sont gardés dans l'app. Attention : si tu supprimes l'icône, iOS efface aussi son contenu. Garde une copie de tes fichiers dans l'app Fichiers.`)}
+    ${sec("retro", "Ajouter et jouer", "MARCHE ICI", "ok", `
+      <ul><li>Appuie sur <b>+</b>, puis <b>Importer des fichiers de jeux</b>, et choisis tes fichiers dans l'app Fichiers.</li>
+      <li><b>Consoles :</b> Game Boy, Game Boy Color, GBA, DS, N64, PlayStation 1, NES, SNES, et vieux jeux PC (DOS).</li>
+      <li><b>Images :</b> la jaquette, l'écran titre et des captures s'affichent tout seuls pour la plupart des jeux, d'après leur nom. Sinon, ouvre le jeu, appuie sur <b>⋯</b>, puis <b>Trouver une jaquette en ligne</b> ou <b>Choisir une jaquette dans Photos</b>.</li>
+      <li><b>Sauvegardes</b> automatiques. Le menu de l'émulateur (en haut à droite pendant le jeu) a aussi des <b>sauvegardes rapides</b>.</li>
+      <li><b>PlayStation :</b> un fichier <code>.chd</code> ou <code>.pbp</code>, ou un <code>.zip</code> avec le <code>.bin</code> et le <code>.cue</code>. Pas besoin de BIOS pour la plupart des jeux.</li>
+      <li><b>DS, N64 et PlayStation</b> sont plus lourds, mais les iPhone récents les font bien tourner.</li></ul>`)}
+    ${sec("pad", "Jouer à la manette", "PRATIQUE", "ok", `
+      Connecte une manette Xbox, PlayStation ou MFi dans <b>Réglages → Bluetooth</b> de l'iPhone. Ensuite tout se fait à la manette :
+      <ul><li><b>Croix</b> : se déplacer partout · <b>A</b> : choisir · <b>B</b> : retour</li>
+      <li><b>X</b> : options du jeu · <b>Y</b> : bibliothèque · <b>L / R</b> : changer d'onglet</li>
+      <li><b>Start</b> : réglages · <b>Select</b> : jeux gratuits</li>
+      <li>En jeu, maintiens <b>Select + Start</b> pour revenir au menu.</li></ul>`)}
+    ${sec("free", "Jeux gratuits à essayer", "LÉGAL", "ok", `
+      Joue seulement à des jeux que tu possèdes, ou à des jeux gratuits. Ceux-ci sont gratuits et légaux :
+      <ul><li>Appuie sur l'<b>icône cadeau</b> en bas : plus de 60 jeux Game Boy faits par des fans. <b>Obtenir</b>, et ils sont dans ta bibliothèque.</li>
+      <li><a href="https://hh.gbdev.io" target="_blank" rel="noopener"><b>Homebrew Hub</b></a> en a beaucoup d'autres (GB, GBC, GBA, NES) : télécharge, puis importe-les ici.</li>
+      <li>Tes propres cartouches se copient avec un lecteur de cartouches USB (par exemple le GB Operator).</li></ul>`)}
+    ${sec("dos", "Vieux jeux PC (DOS)", "MARCHE ICI", "ok", `
+      Game Hub fait tourner les jeux PC des années 90 (DOS) directement, avec des touches à l'écran.
+      <ol><li>Mets le jeu en <b>.zip</b> dans l'app Fichiers.</li>
+      <li>Appuie sur <b>+</b>, puis <b>Importer des fichiers de jeux</b>, et choisis le zip.</li>
+      <li>Si on te le demande, choisis le programme qui lance le jeu (souvent le nom du jeu, pas SETUP ou INSTALL).</li></ol>
+      <ul><li><b>Touches :</b> flèches, Entrée, Échap, Ctrl, Alt, Maj et Espace à l'écran. Touche l'image pour cliquer. Le bouton ⌨︎ ouvre le clavier.</li>
+      <li><b>Manette :</b> croix = flèches, A = Entrée, B = Échap, X = Ctrl, Y = Espace.</li>
+      <li><b>Gratuits et légaux à chercher :</b> des jeux rendus gratuits par leurs créateurs, comme <b>Tyrian 2000</b>, <b>One Must Fall 2097</b> ou <b>Bio Menace</b>, et les épisodes <b>shareware</b> d'origine (Doom, Wolfenstein 3D, Commander Keen), faits pour être partagés. Télécharge-les seulement sur les pages officielles.</li></ul>`)}
+    ${sec("gamecube", "GameCube (iCube)", "AVANCÉ", "hard", `
+      Une app web ne peut pas faire tourner la GameCube, donc la tuile <b>iCube</b> de l'onglet GameCube ouvre l'app iCube. Son mode <b>sans JIT</b> évite l'app VPN, mais il est plus lent : certains jeux tournent bien, d'autres non.
+      <ol><li>Sur ton Mac, installe <b>Sideloadly</b> (ça marche aussi sur les Mac Intel).</li>
+      <li>Télécharge iCube seulement sur ses pages officielles : <a href="https://icube-emu.com" target="_blank" rel="noopener">icube-emu.com</a> ou <a href="https://provenance.itch.io/icube" target="_blank" rel="noopener">provenance.itch.io/icube</a>.</li>
+      <li>Branche ton iPhone, ouvre le fichier iCube dans Sideloadly, connecte-toi avec ton identifiant Apple et installe.</li>
+      <li>Sur l'iPhone : <b>Réglages → Général → VPN et gestion de l'appareil</b>, fais confiance à ton identifiant. Puis <b>Réglages → Confidentialité et sécurité → Mode développeur</b>, active-le et redémarre.</li>
+      <li>Dans l'app <b>Raccourcis</b> : <b>+</b>, ajoute <b>Ouvrir l'app</b>, choisis iCube, et nomme le raccourci <b>iCube</b>.</li>
+      <li>Mets tes propres jeux GameCube (copiés depuis tes disques) dans iCube avec l'app Fichiers.</li></ol>
+      Avec un identifiant Apple gratuit, iCube s'arrête après <b>7 jours</b> : réinstalle-le depuis le Mac avec Sideloadly.`)}
+    ${sec("pc", "Jeux PC : toutes les options", "AU CHOIX", "mid", `
+      <ul><li><b>GeForce NOW</b> (gratuit) et <b>Xbox Cloud Gaming</b> (Game Pass Ultimate) : les jeux tournent sur des serveurs et arrivent en vidéo. Tuiles dans l'onglet PC. Ouvre-les une fois dans Safari et fais <b>Sur l'écran d'accueil</b> pour le plein écran.</li>
+      <li><b>App Store :</b> de vrais jeux PC tournent directement sur les iPhone récents (Resident Evil 4, Death Stranding, Assassin's Creed Mirage, Stardew Valley…).</li>
+      <li><b>Steam Link</b> (App Store) diffuse les jeux de ton propre PC en Wi-Fi.</li>
+      <li>Le mode PC de GameHub n'existe que sur Android.</li></ul>`)}
+    ${sec("legal", "Mario 64, Sunshine, GTA : la façon légale", "À LIRE", "mid", `
+      <ul><li><b>Super Mario 64 :</b> copie ta propre cartouche avec un lecteur de cartouches N64, puis importe le fichier ici. Le télécharger sur un site, c'est du piratage.</li>
+      <li><b>Super Mario Sunshine</b> (GameCube) : il faut ton propre disque copié avec une Wii modifiée, puis iCube.</li>
+      <li>La façon officielle de Nintendo aujourd'hui : une Switch avec le Nintendo Switch Online.</li>
+      <li><b>GTA San Andreas :</b> Rockstar le vend sur l'<b>App Store</b>. Il tourne directement sur iPhone, avec la manette. La version Netflix a été retirée en décembre 2025.</li></ul>`)}
+    ${sec("safety", "Rester en sécurité", "À LIRE", "mid", `
+      <ul><li>Évite les sites « émulateur gratuit » de TikTok qui demandent d'installer un profil, de « vérifier » ou de télécharger un IPA sur un site inconnu.</li>
+      <li>Certains sites proposent un IPA « Delta » qui est en fait un exécuteur de scripts Roblox, pas l'émulateur Delta. Le vrai Delta est sur l'App Store.</li>
+      <li>Les certificats d'entreprise qui fuitent sont révoqués tout le temps et laissent des inconnus signer du code pour ton téléphone. Tu n'en as besoin pour rien de tout ça.</li>
+      <li>Télécharge iCube seulement sur ses pages officielles.</li></ul>`)}
   </div>`);
   const target = section && sheet.querySelector(`[data-g="${section}"]`);
   if (target) setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "start" }), 400);
@@ -967,29 +978,35 @@ async function openSettings() {
   let usage = "";
   try {
     const est = await navigator.storage.estimate();
-    usage = `${(est.usage / 1048576).toFixed(0)} MB used`;
+    usage = `${(est.usage / 1048576).toFixed(0)} Mo utilisés`;
   } catch {}
   const persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : false;
-  openSheet(`<h3>Settings</h3><p class="lead">${state.games.length} item${state.games.length === 1 ? "" : "s"} in your hub${usage ? " · " + usage : ""}</p>
+  const hasWall = state.covers.has("__wallpaper");
+  const n = state.games.length;
+  openSheet(`<h3>Réglages</h3><p class="lead">${n} élément${n > 1 ? "s" : ""} dans ton hub${usage ? " · " + usage : ""}</p>
     <div class="list">
-      ${row("name", I.user, "Your name", state.name || "Shown in the greeting")}
-      <button class="row" data-act="sounds"><span class="ic">${I.sound}</span><span class="tx">Menu sounds</span><span class="toggle ${state.sounds ? "on" : ""}"></span></button>
-      ${row("persist", I.shield, persisted ? "Storage is protected" : "Protect my games", persisted ? "The browser won't clear your library" : "Asks the browser not to clear your library")}
-      ${state.hidden.length ? row("unhide", I.eye, "Show hidden tiles", `${state.hidden.length} hidden`) : ""}
-      ${row("guide", I.book, "Open the guide")}
+      ${row("name", I.user, "Ton prénom", state.name || "Affiché dans le message d'accueil")}
+      ${row("wall", I.image, "Fond d'écran", hasWall ? "Ta photo s'affiche quand un jeu n'a pas d'image" : "Choisis une photo pour le fond de l'accueil")}
+      ${hasWall ? row("unwall", I.swap, "Retirer le fond d'écran", "Revenir aux illustrations générées") : ""}
+      <button class="row" data-act="sounds"><span class="ic">${I.sound}</span><span class="tx">Sons du menu</span><span class="toggle ${state.sounds ? "on" : ""}"></span></button>
+      ${row("persist", I.shield, persisted ? "Stockage protégé" : "Protéger mes jeux", persisted ? "Le navigateur ne videra pas ta bibliothèque" : "Demande au navigateur de ne pas vider ta bibliothèque")}
+      ${state.hidden.length ? row("unhide", I.eye, "Afficher les tuiles masquées", `${state.hidden.length} masquée${state.hidden.length > 1 ? "s" : ""}`) : ""}
+      ${row("guide", I.book, "Ouvrir le guide")}
     </div>
-    <div class="list">${row("wipe", I.trash, "Delete everything", "Removes all games, covers and shortcuts", "danger")}</div>
-    <p class="lead" style="text-align:center;margin-top:6px">Game Hub · emulation by EmulatorJS (GPL-3.0) · box art by libretro-thumbnails</p>`);
+    <div class="list">${row("wipe", I.trash, "Tout supprimer", "Retire tous les jeux, jaquettes et raccourcis", "danger")}</div>
+    <p class="lead" style="text-align:center;margin-top:6px">Game Hub · émulation par EmulatorJS (GPL-3.0) et js-dos (GPL-2.0) · jaquettes : libretro-thumbnails</p>`);
   const on = (act, fn) => { const b = sheet.querySelector(`[data-act="${act}"]`); if (b) b.onclick = fn; };
-  on("name", () => formSheet("Your name", "Name", state.name, async v => { state.name = v; await setSetting("name", v); tick(); }));
+  on("name", () => formSheet("Ton prénom", "Prénom", state.name, async v => { state.name = v; await setSetting("name", v); tick(); }));
+  on("wall", () => { closeSheet(); $("#wallpaperPicker").click(); });
+  on("unwall", async () => { await db.del("covers", "__wallpaper"); heroKey = null; closeSheet(); toast("Fond d'écran retiré"); refresh(); });
   on("sounds", async () => { state.sounds = !state.sounds; await setSetting("sounds", state.sounds); sheet.querySelector('[data-act="sounds"] .toggle').classList.toggle("on", state.sounds); sound("tab"); });
-  on("persist", async () => { const ok = navigator.storage?.persist ? await navigator.storage.persist() : false; toast(ok ? "Storage protected" : "Add Game Hub to your Home Screen first"); closeSheet(); });
+  on("persist", async () => { const ok = navigator.storage?.persist ? await navigator.storage.persist() : false; toast(ok ? "Stockage protégé" : "Ajoute d'abord Game Hub à ton écran d'accueil"); closeSheet(); });
   on("unhide", async () => { state.hidden = []; await setSetting("hidden", []); closeSheet(); refresh(); });
   on("guide", () => openGuide());
   on("wipe", async () => {
-    if (!confirm("Delete all games, covers and shortcuts from Game Hub?")) return;
+    if (!confirm("Supprimer tous les jeux, jaquettes et raccourcis de Game Hub ?")) return;
     await Promise.all(["games", "roms", "covers", "saves"].map(s => db.clear(s)));
-    closeSheet(); toast("Everything deleted"); refresh();
+    closeSheet(); toast("Tout a été supprimé"); refresh();
   });
 }
 
@@ -1023,31 +1040,31 @@ async function loadFree() {
 const owned = slug => state.games.some(g => g.hb && g.hb.slug === slug);
 
 function getBtn(g) {
-  if (owned(g.slug)) return `<button class="get done" data-slug="${esc(g.slug)}">${I.check}<span>In library</span></button>`;
-  if (busy.has(g.slug)) return `<button class="get" data-slug="${esc(g.slug)}" disabled><span>Getting…</span></button>`;
-  return `<button class="get" data-slug="${esc(g.slug)}"><span>Get</span></button>`;
+  if (owned(g.slug)) return `<button class="get done" data-slug="${esc(g.slug)}">${I.check}<span>Dans ta bibliothèque</span></button>`;
+  if (busy.has(g.slug)) return `<button class="get" data-slug="${esc(g.slug)}" disabled><span>Téléchargement…</span></button>`;
+  return `<button class="get" data-slug="${esc(g.slug)}"><span>Obtenir</span></button>`;
 }
 
 async function renderFree() {
   const list = $("#freeList");
   let cat;
   try { cat = await loadFree(); }
-  catch { list.innerHTML = `<p class="empty-note">Couldn't load the free games. Check your connection.</p>`; return; }
+  catch { list.innerHTML = `<p class="empty-note">Impossible de charger les jeux gratuits. Vérifie ta connexion.</p>`; return; }
   const shown = cat.filter(g => freeFilter === "all" || g.sys === freeFilter);
   const feat = FEATURED.map(sl => shown.find(g => g.slug === sl)).filter(Boolean);
   const rest = shown.filter(g => !feat.includes(g)).sort((a, b) => a.title.localeCompare(b.title));
   const card = g => `
     <div class="fcard">
       <button class="fshot" data-open="${esc(g.slug)}"><img src="${esc(g.shotUrls[0])}" alt="" loading="lazy"></button>
-      <div class="finfo"><div class="fname">${esc(g.title)}</div><div class="fdev">${esc(g.dev || "Unknown")} · ${esc(SYSTEMS[g.sys].short)}</div></div>
+      <div class="finfo"><div class="fname">${esc(g.title)}</div><div class="fdev">${esc(g.dev || "Inconnu")} · ${esc(SYSTEMS[g.sys].short)}</div></div>
       ${getBtn(g)}
     </div>`;
-  list.innerHTML = (feat.length ? `<h4>Staff picks</h4><div class="fpicks">${feat.map(g => `
+  list.innerHTML = (feat.length ? `<h4>Nos coups de cœur</h4><div class="fpicks">${feat.map(g => `
     <div class="fpick">
       <button class="fpick-art" data-open="${esc(g.slug)}"><img class="blur" src="${esc(g.shotUrls[0])}" alt=""><img src="${esc(g.shotUrls[0])}" alt="" loading="lazy"></button>
-      <div class="fpick-row"><div><div class="fname">${esc(g.title)}</div><div class="fdev">${esc(g.dev || "Unknown")}</div></div>${getBtn(g)}</div>
+      <div class="fpick-row"><div><div class="fname">${esc(g.title)}</div><div class="fdev">${esc(g.dev || "Inconnu")}</div></div>${getBtn(g)}</div>
     </div>`).join("")}</div>` : "") +
-    `<h4>All free games <span class="n">${shown.length}</span></h4><div class="fgrid">${rest.map(card).join("")}</div>`;
+    `<h4>Tous les jeux gratuits <span class="n">${shown.length}</span></h4><div class="fgrid">${rest.map(card).join("")}</div>`;
 }
 
 async function getFree(slug) {
@@ -1067,10 +1084,10 @@ async function getFree(slug) {
       hb: { slug: g.slug, dev: g.dev, license: g.license, shots: g.shotUrls, repo: g.repo },
     });
     sound("select");
-    toast(`${g.title} added to your library`);
+    toast(`${g.title} ajouté à ta bibliothèque`);
     await refresh(id);
   } catch {
-    toast("Download failed. Check your connection");
+    toast("Téléchargement impossible. Vérifie ta connexion");
   } finally {
     busy.delete(slug);
     if (state.view === "free") renderFree();
@@ -1085,8 +1102,8 @@ async function previewFree(slug) {
   if (mine) { setView("home"); openGame(mine); return; }
   openSheet(`<div class="fprev">${g.shotUrls.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>
     <h3>${esc(g.title)}</h3>
-    <p class="lead">${esc(g.dev || "Unknown")} · ${esc(SYSTEMS[g.sys].label)} · ${fmtSize(g.size)}${g.tags.length ? " · " + esc(g.tags.join(", ")) : ""}<br>License: ${esc(g.license)}</p>
-    <button class="btn-wide" id="prevGet">Get this game</button>`);
+    <p class="lead">${esc(g.dev || "Inconnu")} · ${esc(SYSTEMS[g.sys].label)} · ${fmtSize(g.size)}${g.tags.length ? " · " + esc(g.tags.join(", ")) : ""}<br>Licence : ${esc(g.license)}</p>
+    <button class="btn-wide" id="prevGet">Obtenir ce jeu</button>`);
   $("#prevGet").onclick = () => { closeSheet(); getFree(slug); };
 }
 
@@ -1316,7 +1333,7 @@ function padLoop() {
 }
 function startPad() { if (!padRaf) padRaf = requestAnimationFrame(padLoop); }
 function stopPad() { cancelAnimationFrame(padRaf); padRaf = 0; }
-window.addEventListener("gamepadconnected", () => { toast("Controller connected · D-pad to move, A to select, B to go back"); lastInput = "pad"; startPad(); });
+window.addEventListener("gamepadconnected", () => { toast("Manette connectée · croix pour bouger, A pour choisir, B pour revenir"); lastInput = "pad"; startPad(); });
 
 /* ------------------------------------------------------------------ boot */
 async function boot() {
@@ -1338,7 +1355,10 @@ async function boot() {
 
   tick();
   setInterval(tick, 15000);
+  fitTiles();
   await refresh();
+  const splash = $("#splash");
+  setTimeout(() => { splash.classList.add("done"); setTimeout(() => splash.remove(), 700); }, Math.max(0, 950 - performance.now()));
   startPad();
   artQueue();
 
@@ -1350,4 +1370,4 @@ async function boot() {
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 
-boot().catch(err => { console.error(err); toast("Something went wrong loading your library"); });
+boot().catch(err => { console.error(err); toast("Erreur au chargement de ta bibliothèque"); });
