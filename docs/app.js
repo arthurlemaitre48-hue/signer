@@ -154,7 +154,7 @@ function coverHTML(item) {
   const sys = SYSTEMS[item.system] || {};
   if (item.kind === "add") {
     return `<div class="cover"><div><div class="plus">${I.plus}</div><div class="lbl">${esc(item.name)}</div>
-      <div class="sub">${item.appTab ? "Make a tile for each game. It opens MeloNX, Madeira or any app" : "Pick .gb .gbc .gba .nds .nes .sfc or .zip files from the Files app"}</div></div></div>`;
+      <div class="sub">${item.appTab ? "Make a tile for each game. It opens MeloNX, Madeira or any app" : (item.system === "dos" ? "Import a PC (DOS) game as a .zip from the Files app" : "Pick .gb .gbc .gba .nds .nes .sfc or .zip files from the Files app")}</div></div></div>`;
   }
   const img = imagesFor(item);
   let imgs = "", cls = "";
@@ -386,6 +386,7 @@ function openGame(it) {
   if (it.kind === "rom") {
     facts.push(["System", sys.label], ["Played", it.plays ? `${it.plays} time${it.plays === 1 ? "" : "s"} · ${ago(it.lastPlayed).replace(/^Played /, "")}` : "Not yet"]);
     if (it.hb) facts.push(["Made by", it.hb.dev || "Unknown"], ["License", it.hb.license]);
+    if (it.system === "dos") facts.push(["Starts", it.isBundle ? "From the game bundle" : (it.dosExe || "Not set")]);
     if (it.fileName) facts.push(["File", it.fileName]);
     if (it.size) facts.push(["Size", fmtSize(it.size)]);
   } else {
@@ -447,20 +448,21 @@ async function play(game) {
   await db.put("games", game);
   player.classList.add("open");
   $("#homePill").innerHTML = `${I.back}<span>Home</span>`;
-  frame.src = "play.html?id=" + encodeURIComponent(game.id);
+  frame.src = (game.system === "dos" ? "dos.html" : "play.html") + "?id=" + encodeURIComponent(game.id);
   stopPad();
 }
 
-function closePlayer() {
-  try { frame.contentWindow.gamehubFlushSaves && frame.contentWindow.gamehubFlushSaves(); } catch {}
+async function closePlayer() {
   $("#homePill").innerHTML = `<span>Saving…</span>`;
-  setTimeout(() => {
-    frame.src = "about:blank";
-    player.classList.remove("open");
-    sound("back");
-    refresh();
-    startPad();
-  }, 700);
+  let saving = null;
+  try { saving = frame.contentWindow.gamehubFlushSaves && frame.contentWindow.gamehubFlushSaves(); } catch {}
+  // Wait for the save to finish (PC games save asynchronously), but never more than 4 seconds.
+  await Promise.race([Promise.all([saving, new Promise(r => setTimeout(r, 700))]), new Promise(r => setTimeout(r, 4000))]);
+  frame.src = "about:blank";
+  player.classList.remove("open");
+  sound("back");
+  refresh();
+  startPad();
 }
 
 $("#homePill").addEventListener("click", () => {
@@ -554,7 +556,7 @@ function openAdd() {
     <h3>Add to your hub</h3>
     <p class="lead">Games you import stay on this phone. Only use games you own or free homebrew.</p>
     <div class="list">
-      ${row("import", I.folder, "Import game files", "Game Boy, GBC, GBA, DS, NES, SNES · .zip works too")}
+      ${row("import", I.folder, "Import game files", "Game Boy, GBC, GBA, DS, NES, SNES, or a PC (DOS) game in a .zip")}
       ${row("free", I.gift, "Get free games", "Legal fan-made Game Boy games, one tap")}
       ${row("shortcut", I.link, "Add an app or website shortcut", "Delta, MeloNX, cloud gaming, any link or iOS Shortcut")}
     </div>`);
@@ -663,13 +665,20 @@ function openOptions(it) {
   rows.push(row("cover", I.image, "Choose cover from Photos", "Box art you saved, screenshots, anything"));
   if (it.kind === "rom" && hasCatalogue(it.system)) rows.push(row("art", I.wand, "Find box art again", "Matches the game by its name"));
   if (state.covers.has(it.id) || it.art) rows.push(row("plain", I.swap, "Use the generated artwork"));
-  if (it.kind === "rom") rows.push(row("system", I.swap, "Change system", sys?.label));
+  if (it.system === "dos" && !it.isBundle) rows.push(row("exe", I.play, "Change startup program", esc(it.dosExe || "")));
+  if (it.kind === "rom" && it.system !== "dos") rows.push(row("system", I.swap, "Change system", sys?.label));
   rows.push(row("delete", I.trash, "Remove from Game Hub", it.kind === "rom" ? "Deletes the game file from this hub" : "", "danger"));
   openSheet(`<h3>${esc(it.name)}</h3><p class="lead">${esc(sys?.label || "")}${it.fileName ? " · " + esc(it.fileName) : ""}${it.size ? " · " + fmtSize(it.size) : ""}</p>
     <div class="list">${rows.join("")}</div>`);
   const on = (act, fn) => { const b = sheet.querySelector(`[data-act="${act}"]`); if (b) b.onclick = fn; };
   on("rename", () => formSheet("Rename", "Name", it.name, async v => { it.name = v; it.renamed = true; await db.put("games", it); afterEdit(it); }));
   on("edit", () => openShortcutForm(it.system, it));
+  on("exe", async () => {
+    const rom = await db.get("roms", it.id);
+    const names = rom ? await zipNames(rom.blob).catch(() => []) : [];
+    const exe = await pickProgram(names, it.fileName || it.name);
+    if (exe) { it.dosExe = exe; await db.put("games", it); toast("Startup program saved"); afterEdit(it); }
+  });
   on("cover", () => { coverTarget = it; closeSheet(); $("#coverPicker").click(); });
   on("web", () => {
     const what = it.system === "pc" ? "game cover art" : `${sys?.label || ""} box art`;
@@ -680,14 +689,14 @@ function openOptions(it) {
   on("art", async () => { closeSheet(); await db.del("covers", it.id); await lookUpArt(it, true); });
   on("plain", async () => { await db.del("covers", it.id); it.art = null; it.artV = ART_VERSION; it.noArt = true; await db.put("games", it); closeSheet(); afterEdit(it); });
   on("system", () => {
-    const opts = Object.entries(SYSTEMS).filter(([, s]) => !s.app);
+    const opts = Object.entries(SYSTEMS).filter(([, s]) => !s.app && !s.dos);
     openSheet(`<h3>Change system</h3><p class="lead">Pick the console this game is for.</p>${segHTML("sys", opts.map(([id, s]) => [id, s.label]), it.system)}<button class="btn-wide" id="sysSave">Save</button>`);
     wireSegs(sheet);
     $("#sysSave").onclick = async () => { it.system = segVal(sheet, "sys"); it.art = null; it.artV = 0; it.noArt = false; await db.put("games", it); closeSheet(); await lookUpArt(it); };
   });
   on("delete", async () => {
     if (!confirm(`Remove “${it.name}”?`)) return;
-    await db.del("games", it.id); await db.del("roms", it.id); await db.del("covers", it.id);
+    await db.del("games", it.id); await db.del("roms", it.id); await db.del("covers", it.id); await db.del("saves", it.id);
     closeSheet(); closeGame(); toast("Removed"); refresh();
   });
 }
@@ -734,11 +743,18 @@ async function importFile(f) {
   const ext = (f.name.split(".").pop() || "").toLowerCase();
   let system = EXT_TO_SYSTEM[ext];
   let romName = f.name;
+  let dosExe = null, isBundle = ext === "jsdos";
   if (ext === "zip") {
     const inner = await zipNames(f).catch(() => []);
     for (const n of inner) {
       const s = EXT_TO_SYSTEM[(n.split(".").pop() || "").toLowerCase()];
-      if (s) { system = s; romName = n.split("/").pop(); break; }
+      if (s && s !== "dos") { system = s; romName = n.split("/").pop(); break; }
+    }
+    if (!system && inner.some(n => n.startsWith(".jsdos/"))) { system = "dos"; isBundle = true; }
+    if (!system && inner.some(n => DOS_PROGRAM.test(n))) {
+      dosExe = await pickProgram(inner, f.name);
+      if (!dosExe) return null;
+      system = "dos";
     }
   }
   if (!system) system = await askSystem(f.name);
@@ -746,15 +762,45 @@ async function importFile(f) {
   const id = uid();
   await db.put("roms", { id, blob: f.slice(0, f.size, "application/octet-stream") });
   const rec = { id, kind: "rom", name: prettyName(romName), system, fileName: f.name, romName, size: f.size, addedAt: Date.now(), plays: 0 };
+  if (system === "dos") Object.assign(rec, { dosExe, isBundle, noArt: true, artV: ART_VERSION });
   await db.put("games", rec);
   return rec;
+}
+
+/* ---------- PC (DOS) games ---------- */
+const DOS_PROGRAM = /\.(exe|com|bat)$/i;
+const NOT_THE_GAME = /(^|\/)(setup|install|instal|config|setsound|sound|uninst|readme|order|help|catalog|vendor|patch|dos4gw|cwsdpmi|pkunzip|unzip|lha)[^/]*\.(exe|com|bat)$/i;
+
+/** Guess which program starts the game, then let the player confirm. Resolves to a path inside the zip, or null. */
+function pickProgram(names, zipName) {
+  const progs = names.filter(n => DOS_PROGRAM.test(n) && !n.startsWith(".jsdos/"));
+  const base = zipName.replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const score = n => {
+    const file = n.split("/").pop().toLowerCase().replace(/\.[^.]+$/, "");
+    let sc = 0;
+    if (NOT_THE_GAME.test(n)) sc -= 10;
+    if (base.includes(file) || file.includes(base.slice(0, 5))) sc += 5;
+    if (/\.bat$/i.test(n)) sc += 1;
+    sc -= n.split("/").length;          // prefer programs near the top of the zip
+    return sc;
+  };
+  progs.sort((a, b) => score(b) - score(a));
+  if (progs.length === 1) return Promise.resolve(progs[0]);
+  return new Promise(resolve => {
+    let done = false;
+    const finish = v => { if (!done) { done = true; resolve(v); } };
+    openSheet(`<h3>Which program starts the game?</h3>
+      <p class="lead">This is a PC game. Pick the file that launches it. The first one is our best guess.</p>
+      <div class="list">${progs.slice(0, 12).map((n, i) => row("p" + i, i === 0 ? I.play : I.folder, esc(n.split("/").pop()), (n.includes("/") ? esc(n) + " · " : "") + (i === 0 ? "Best guess" : ""))).join("")}</div>`, () => finish(null));
+    progs.slice(0, 12).forEach((n, i) => { sheet.querySelector(`[data-act="p${i}"]`).onclick = () => { finish(n); closeSheet(); }; });
+  });
 }
 
 function askSystem(fileName) {
   return new Promise(resolve => {
     let done = false;
     const finish = v => { if (!done) { done = true; resolve(v); } };
-    const opts = Object.entries(SYSTEMS).filter(([, s]) => !s.app);
+    const opts = Object.entries(SYSTEMS).filter(([, s]) => !s.app && !s.dos);
     openSheet(`<h3>Which console?</h3><p class="lead">We couldn't tell what <b>${esc(fileName)}</b> is for.</p>
       <div class="list">${opts.map(([id, s]) => row("s-" + id, `<span style="width:10px;height:10px;border-radius:50%;background:${s.accent}"></span>`, s.label)).join("")}
       ${row("skip", I.trash, "Skip this file")}</div>`, () => finish(null));
@@ -866,6 +912,16 @@ function openGuide(section) {
       <li><b>Turn on JIT</b> with StikDebug or Madeira's built-in helper. In the app, JIT and Memory+ should both show green.</li>
       <li><b>Add games:</b> sign in to Steam (or GOG, EA, itch.io, Epic) inside Madeira. For a game you already have, copy its whole folder into <b>Madeira › wine › drive_c</b> with the Files app, then tap <b>+</b> in Madeira and pick its <code>.exe</code>.</li></ol>
       Same rule as MeloNX: enterprise-certificate signers (ESign/KSign) can't give it JIT.</div></details>
+    <details ${section === "dos" ? "open" : ""} data-g="dos"><summary>Old PC games (DOS)<span class="tag ok">WORKS HERE</span></summary><div class="body">
+      Game Hub runs 1990s PC games (DOS) right in the app, with on-screen controls.
+      <ol><li>Get the game as a <b>.zip</b> file and save it in the Files app.</li>
+      <li>Tap <b>+</b>, then <b>Import game files</b>, and pick the zip.</li>
+      <li>If it asks, choose the program that starts the game (usually the game's name, not SETUP or INSTALL).</li></ol>
+      <ul><li><b>Controls:</b> arrows, Enter, Esc, Ctrl, Alt, Shift and Space are on screen. Tap the picture to click. The ⌨︎ button opens the keyboard for typing.</li>
+      <li><b>Controller:</b> D-pad moves, A = Enter, B = Esc, X = Ctrl, Y = Space. Hold Select + Start to come back.</li>
+      <li><b>Saves</b> are kept automatically when you leave the game.</li>
+      <li><b>Free and legal to look for:</b> games whose makers released them for free, like <b>Tyrian 2000</b>, <b>One Must Fall 2097</b> and <b>Bio Menace</b>, and the original <b>shareware episodes</b> of games like Doom, Wolfenstein 3D and Commander Keen, which were made to be shared. Download them only from the makers' official pages.</li>
+      <li>Very big games from the late 90s (Windows 95 era) won't run here.</li></ul></div></details>
     <details ${section === "pc" ? "open" : ""} data-g="pc"><summary>PC games: all options<span class="tag mid">CHOOSE</span></summary><div class="body">
       <ul><li><b>Madeira</b> runs Windows games on the phone itself. It's the most powerful option, and the hardest to set up (see above).</li>
       <li><b>Xbox Cloud Gaming</b> (with Game Pass Ultimate) and <b>GeForce NOW</b> (free tier available) stream big games over the internet and run in Safari. Tiles for both are in the PC tab. For full screen, open each once in Safari and use <b>Add to Home Screen</b>.</li>
@@ -907,7 +963,7 @@ async function openSettings() {
   on("guide", () => openGuide());
   on("wipe", async () => {
     if (!confirm("Delete all games, covers and shortcuts from Game Hub?")) return;
-    await Promise.all(["games", "roms", "covers"].map(s => db.clear(s)));
+    await Promise.all(["games", "roms", "covers", "saves"].map(s => db.clear(s)));
     closeSheet(); toast("Everything deleted"); refresh();
   });
 }

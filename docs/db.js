@@ -7,6 +7,7 @@ export const SYSTEMS = {
   nds:    { label: "Nintendo DS",      short: "DS",   core: "nds",  exts: ["nds"],        accent: "#5ec8ff" },
   nes:    { label: "NES",              short: "NES",  core: "nes",  exts: ["nes"],        accent: "#ff6b6b" },
   snes:   { label: "SNES",             short: "SNES", core: "snes", exts: ["sfc", "smc"], accent: "#b59cff" },
+  dos:    { label: "PC (DOS)",         short: "DOS",  dos: true,   exts: ["jsdos"],      accent: "#f5a524" },
   switch: { label: "Switch",           short: "NSW",  app: true,                         accent: "#ff5a5f" },
   pc:     { label: "PC & Cloud",       short: "PC",   app: true,                         accent: "#2fd4f0" },
 };
@@ -20,14 +21,14 @@ export const TABS = [
   { id: "nes",    label: "NES",      systems: ["nes"],        accent: SYSTEMS.nes.accent },
   { id: "snes",   label: "SNES",     systems: ["snes"],       accent: SYSTEMS.snes.accent },
   { id: "switch", label: "Switch",   systems: ["switch"],     accent: SYSTEMS.switch.accent },
-  { id: "pc",     label: "PC",       systems: ["pc"],         accent: SYSTEMS.pc.accent },
+  { id: "pc",     label: "PC",       systems: ["dos", "pc"],  accent: SYSTEMS.pc.accent },
 ];
 
 export const EXT_TO_SYSTEM = {};
 for (const [id, s] of Object.entries(SYSTEMS)) for (const e of s.exts || []) EXT_TO_SYSTEM[e] = id;
 
 const DB_NAME = "gamehub";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 let dbPromise;
 
 function open() {
@@ -40,6 +41,7 @@ function open() {
         if (!db.objectStoreNames.contains("roms")) db.createObjectStore("roms", { keyPath: "id" });
         if (!db.objectStoreNames.contains("covers")) db.createObjectStore("covers", { keyPath: "id" });
         if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv", { keyPath: "k" });
+        if (!db.objectStoreNames.contains("saves")) db.createObjectStore("saves", { keyPath: "id" });   // PC (DOS) game saves
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);

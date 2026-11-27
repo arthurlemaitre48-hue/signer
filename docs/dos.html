@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>PC game · Game Hub</title>
+<style>
+  :root { --accent: #f5a524; --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; }
+  #app { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: calc(var(--safe-t) + 56px); }
+  #stage { flex: 1; min-height: 0; display: flex; align-items: flex-start; justify-content: center; }
+  canvas { width: 100%; max-height: 100%; aspect-ratio: 4 / 3; object-fit: contain; image-rendering: pixelated; background: #000; display: block; }
+  #pad { position: relative; height: min(46vh, 330px); padding: 0 18px calc(var(--safe-b) + 14px); display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
+  .dpad { position: relative; width: 168px; height: 168px; }
+  .dpad button { position: absolute; width: 58px; height: 58px; }
+  .dpad [data-k="265"] { left: 55px; top: 0; } .dpad [data-k="264"] { left: 55px; bottom: 0; }
+  .dpad [data-k="263"] { left: 0; top: 55px; } .dpad [data-k="262"] { right: 0; top: 55px; }
+  .acts { justify-self: end; display: grid; grid-template-columns: repeat(3, 62px); gap: 10px; }
+  button { font: inherit; color: #fff; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.1);
+    border-radius: 18px; font-size: 14px; font-weight: 700; height: 52px; padding: 0; touch-action: none; }
+  button.on { background: color-mix(in srgb, var(--accent) 70%, transparent); border-color: transparent; }
+  .dpad button { border-radius: 16px; font-size: 20px; }
+  .acts .big { grid-column: span 2; }
+  #kbd { position: absolute; left: -1000px; top: 0; opacity: 0; width: 10px; }
+  #msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 24px; background: rgba(0,0,0,.72); z-index: 5; }
+  #msg strong { font-size: 20px; }
+  #msg span { color: rgba(255,255,255,.7); font-size: 15px; line-height: 1.4; max-width: 340px; }
+  #msg .go { padding: 0 34px; border-radius: 999px; background: #fff; color: #000; border: 0; font-size: 17px; height: 54px; box-shadow: 0 12px 40px -10px var(--accent); }
+  @media (orientation: landscape) {
+    #app { padding-top: var(--safe-t); flex-direction: row; }
+    #stage { align-items: center; order: 2; }
+    canvas { height: 100%; width: auto; max-width: 100%; }
+    #pad { position: absolute; inset: auto 0 0 0; height: auto; padding: 0 max(18px, env(safe-area-inset-left)) calc(var(--safe-b) + 12px); pointer-events: none; opacity: .75; }
+    #pad > * { pointer-events: auto; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage"><canvas id="screen" width="640" height="400"></canvas></div>
+  <div id="pad">
+    <div class="dpad">
+      <button data-k="265" aria-label="Up">▲</button><button data-k="263" aria-label="Left">◀</button>
+      <button data-k="262" aria-label="Right">▶</button><button data-k="264" aria-label="Down">▼</button>
+    </div>
+    <div class="acts">
+      <button data-k="256">Esc</button><button data-k="258">Tab</button><button id="kbBtn" aria-label="Keyboard">⌨︎</button>
+      <button data-k="341">Ctrl</button><button data-k="342">Alt</button><button data-k="340">Shift</button>
+      <button data-k="32" class="big">Space</button><button data-k="257">Enter</button>
+    </div>
+  </div>
+</div>
+<input id="kbd" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">
+<div id="msg"><strong>Loading…</strong></div>
+
+<script src="dos/emulators.js"></script>
+<script type="module">
+import { db } from "./db.js";
+
+const id = new URLSearchParams(location.search).get("id");
+const msg = document.getElementById("msg");
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+let ci = null, audio = null;
+
+const show = (title, text, button) => {
+  msg.style.display = "flex";
+  msg.innerHTML = `<strong>${title}</strong>${text ? `<span>${text}</span>` : ""}${button ? `<button class="go">${button}</button>` : ""}`;
+  return msg.querySelector(".go");
+};
+const tellParent = type => { try { parent.postMessage({ type: "gamehub:" + type, id }, location.origin); } catch {} };
+
+/* DOSBox settings: a mid-90s PC that runs most games well on a phone. */
+function dosboxConf(exe) {
+  const parts = (exe || "").split("/");
+  const file = parts.pop();
+  const dir = parts.join("\\");
+  return `[sdl]
+autolock=false
+[dosbox]
+machine=svga_s3
+memsize=16
+[cpu]
+core=auto
+cputype=auto
+cycles=max
+[mixer]
+rate=44100
+[sblaster]
+sbtype=sb16
+[autoexec]
+mount c .
+c:
+${dir ? `cd ${dir}\n` : ""}${file || ""}
+`;
+}
+
+/* ---------- audio: a small queue played through Web Audio ---------- */
+function startAudio(rate) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ac = new AC({ sampleRate: rate });
+  const queue = []; let offset = 0, queued = 0;
+  const node = ac.createScriptProcessor(2048, 0, 1);
+  node.onaudioprocess = e => {
+    const out = e.outputBuffer.getChannelData(0);
+    let i = 0;
+    while (i < out.length && queue.length) {
+      const chunk = queue[0];
+      const n = Math.min(out.length - i, chunk.length - offset);
+      out.set(chunk.subarray(offset, offset + n), i);
+      i += n; offset += n; queued -= n;
+      if (offset >= chunk.length) { queue.shift(); offset = 0; }
+    }
+    out.fill(0, i);
+  };
+  node.connect(ac.destination);
+  return {
+    ac,
+    push(samples) {
+      if (queued > rate / 3) return;          // drop samples instead of lagging behind
+      queue.push(samples.slice()); queued += samples.length;
+    },
+  };
+}
+
+/* ---------- saves: changed files are stored per game ---------- */
+async function persist() {
+  if (!ci) return;
+  try {
+    const changes = await ci.persist(true);
+    if (changes && changes.length) await db.put("saves", { id, data: changes, at: Date.now() });
+  } catch (e) { console.warn("save failed", e); }
+}
+window.gamehubFlushSaves = persist;
+document.addEventListener("visibilitychange", () => { if (document.hidden) persist(); });
+setInterval(persist, 60000);
+
+/* ---------- input ---------- */
+const down = new Set();
+function key(code, pressed) {
+  if (!ci) return;
+  if (pressed ? down.has(code) : !down.has(code)) return;
+  pressed ? down.add(code) : down.delete(code);
+  ci.sendKeyEvent(code, pressed);
+}
+
+document.querySelectorAll("[data-k]").forEach(b => {
+  const code = +b.dataset.k;
+  const on = e => {
+    e.preventDefault();
+    b.classList.add("on");
+    key(code, true);
+    try { b.setPointerCapture(e.pointerId); } catch {}   // keeps the key held while the finger slides
+  };
+  const off = e => { e.preventDefault(); b.classList.remove("on"); key(code, false); };
+  b.addEventListener("pointerdown", on);
+  b.addEventListener("pointerup", off);
+  b.addEventListener("pointercancel", off);
+  b.addEventListener("lostpointercapture", off);
+});
+
+// Touching the picture moves the mouse there and clicks (for point-and-click games).
+canvas.addEventListener("pointerdown", e => {
+  if (!ci) return;
+  const r = canvas.getBoundingClientRect();
+  const pos = ev => [Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))];
+  ci.sendMouseMotion(...pos(e));
+  ci.sendMouseButton(0, true);
+  const move = ev => ci.sendMouseMotion(...pos(ev));
+  const up = () => { ci.sendMouseButton(0, false); canvas.removeEventListener("pointermove", move); };
+  canvas.addEventListener("pointermove", move);
+  canvas.addEventListener("pointerup", up, { once: true });
+  canvas.addEventListener("pointercancel", up, { once: true });
+});
+
+// Physical keyboards.
+const CODES = { Enter: 257, NumpadEnter: 257, Escape: 256, Space: 32, Tab: 258, Backspace: 259, ArrowUp: 265, ArrowDown: 264, ArrowLeft: 263, ArrowRight: 262,
+  ShiftLeft: 340, ShiftRight: 344, ControlLeft: 341, ControlRight: 345, AltLeft: 342, AltRight: 346, Minus: 45, Equal: 61, Comma: 44, Period: 46, Slash: 47,
+  Semicolon: 59, Quote: 39, BracketLeft: 91, BracketRight: 93, Backslash: 92, Backquote: 96, PageUp: 266, PageDown: 267, Home: 268, End: 269, Insert: 260, Delete: 261 };
+function codeFor(e) {
+  if (CODES[e.code]) return CODES[e.code];
+  if (/^Key[A-Z]$/.test(e.code)) return e.code.charCodeAt(3);
+  if (/^Digit\d$/.test(e.code)) return 48 + +e.code[5];
+  if (/^F([1-9]|1[0-2])$/.test(e.code)) return 289 + +e.code.slice(1);
+  return 0;
+}
+const kbd = document.getElementById("kbd");
+window.addEventListener("keydown", e => { if (e.target === kbd && e.key.length === 1) return; const c = codeFor(e); if (c) { e.preventDefault(); key(c, true); } });
+window.addEventListener("keyup", e => { if (e.target === kbd && e.key.length === 1) return; const c = codeFor(e); if (c) { e.preventDefault(); key(c, false); } });
+
+// On-screen keyboard (iOS): typed letters become key presses.
+document.getElementById("kbBtn").addEventListener("click", () => { kbd.value = ""; kbd.focus(); });
+kbd.addEventListener("input", () => {
+  for (const ch of kbd.value) {
+    const u = ch.toUpperCase();
+    let code = 0;
+    if (u >= "A" && u <= "Z") code = u.charCodeAt(0);
+    else if (ch >= "0" && ch <= "9") code = ch.charCodeAt(0);
+    else code = { " ": 32, "-": 45, ".": 46, ",": 44, "/": 47, ";": 59, "'": 39, "=": 61 }[ch] || 0;
+    if (code && ci) ci.simulateKeyPress(code);
+  }
+  kbd.value = "";
+});
+
+// Controllers: D-pad / stick = arrows, A = Enter, B = Esc, X = Ctrl, Y = Space, L = Alt, R = Shift.
+// Hold Select + Start to go back to the hub.
+const PAD = [[0, 257], [1, 256], [2, 341], [3, 32], [4, 342], [5, 340], [12, 265], [13, 264], [14, 263], [15, 262]];
+let comboSince = 0;
+function pollPads() {
+  const p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean);
+  if (p && ci) {
+    const pressed = i => !!(p.buttons[i] && p.buttons[i].pressed);
+    for (const [btn, code] of PAD) key(code, pressed(btn) ||
+      (code === 265 && p.axes[1] < -0.5) || (code === 264 && p.axes[1] > 0.5) || (code === 263 && p.axes[0] < -0.5) || (code === 262 && p.axes[0] > 0.5));
+    if (pressed(8) && pressed(9)) {
+      if (!comboSince) comboSince = performance.now();
+      else if (performance.now() - comboSince > 900) { comboSince = 0; persist().then(() => tellParent("home")); }
+    } else comboSince = 0;
+  }
+  requestAnimationFrame(pollPads);
+}
+
+/* ---------- boot ---------- */
+async function boot() {
+  const game = id && await db.get("games", id);
+  const rom = id && await db.get("roms", id);
+  if (!game || !rom) { show("Game not found", "Go back and import it again."); return; }
+  document.title = game.name + " · Game Hub";
+  const save = await db.get("saves", id);
+  const go = show(game.name, "Arrows move · Enter confirms · Esc opens menus · Ctrl, Alt and Space are common game buttons · tap the picture to click", "Tap to play");
+  await new Promise(r => go.addEventListener("click", r, { once: true }));
+  show("Starting…");
+
+  try { audio = startAudio(44100); } catch {}
+  emulators.pathPrefix = "dos/";
+  const bundle = new Uint8Array(await rom.blob.arrayBuffer());
+  const init = [bundle];
+  if (save && save.data) init.push(save.data);
+  if (!game.isBundle) init.push({ dosboxConf: dosboxConf(game.dosExe), jsdosConf: { version: "8" } });
+
+  ci = await emulators.dosboxWorker(init);
+  const ev = ci.events();
+  let image = null;
+  const size = (w, h) => { canvas.width = w; canvas.height = h; image = ctx.createImageData(w, h); };
+  size(ci.width() || 640, ci.height() || 400);
+  ev.onFrameSize(size);
+  ev.onFrame((rgb, rgba) => {
+    if (!image) return;
+    if (rgba) image.data.set(rgba);
+    else if (rgb) {
+      const d = image.data;
+      for (let i = 0, j = 0; i < rgb.length; i += 3, j += 4) { d[j] = rgb[i]; d[j + 1] = rgb[i + 1]; d[j + 2] = rgb[i + 2]; d[j + 3] = 255; }
+    }
+    ctx.putImageData(image, 0, 0);
+  });
+  ev.onSoundPush(samples => audio && audio.push(samples));
+  ev.onExit(() => { persist(); show("Game closed", "Use Home to go back."); });
+  msg.style.display = "none";
+  tellParent("started");
+  requestAnimationFrame(pollPads);
+}
+
+boot().catch(err => { console.error(err); show("Couldn't start this game", String(err && err.message || err)); });
+</script>
+</body>
+</html>

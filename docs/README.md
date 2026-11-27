@@ -6,6 +6,7 @@ A console-style game launcher that runs as a web app on your phone. You don't in
 - Has a carousel home screen with system tabs, a Steam-style library, and a page for each game with its box art, title screen and gameplay screenshots. Pictures are matched automatically by game name. Games without a match get generated artwork.
 - Opens **MeloNX** (Switch) and **Madeira** (Windows PC games) straight from their tiles, using their `melonx://` and `madeira://` app links. Both apps have to be sideloaded separately and need JIT.
 - Adds **shortcut tiles** for anything else: Delta, cloud gaming, any app link or iOS Shortcut.
+- Runs **1990s PC (DOS) games** from a .zip, with on-screen arrows and keys, tap-to-click, controller support and automatic saves (DOSBox engine from js-dos).
 - Has a **Free games** shop with 60+ openly licensed fan-made Game Boy games from the gbdev database (Homebrew Hub). One tap downloads a game into the library.
 - Works offline once installed. Games, saves and covers stay on the device.
 
@@ -43,5 +44,6 @@ Box art and screenshots are matched by name against the libretro-thumbnails cata
 | `boxart.js`, `thumbs/` | Matches games to box art and screenshots |
 | `freegames.json` | The free games catalogue (names and file names only; games download from the gbdev database) |
 | `play.html` | Hosts the emulator for one game |
+| `dos.html`, `dos/` | The PC (DOS) player and the DOSBox engine from js-dos `emulators` 8.5.3 (GPL-2.0, see `dos/LICENSE`) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and the home screen app |
 | `emulatorjs/` | EmulatorJS 4.2.3 with the gambatte, mGBA, melonDS, FCEUmm and Snes9x cores (WebGL1 builds, plus WebGL2 for melonDS) (GPL-3.0, see `emulatorjs/LICENSE`) |
