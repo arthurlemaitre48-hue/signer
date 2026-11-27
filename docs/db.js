@@ -1,14 +1,14 @@
 // Tiny IndexedDB wrapper + shared system definitions for Game Hub.
 
 export const SYSTEMS = {
-  gb:   { label: "Game Boy",         short: "GB",   core: "gb",   exts: ["gb"],          accent: "#9fd356", glyph: "handheld", thumbs: "Nintendo - Game Boy" },
-  gbc:  { label: "Game Boy Color",   short: "GBC",  core: "gb",   exts: ["gbc"],         accent: "#c08cff", glyph: "handheld", thumbs: "Nintendo - Game Boy Color" },
-  gba:  { label: "Game Boy Advance", short: "GBA",  core: "gba",  exts: ["gba"],         accent: "#7c8bff", glyph: "wide",     thumbs: "Nintendo - Game Boy Advance" },
-  nds:  { label: "Nintendo DS",      short: "DS",   core: "nds",  exts: ["nds"],         accent: "#5ec8ff", glyph: "dual",     thumbs: "Nintendo - Nintendo DS" },
-  nes:  { label: "NES",              short: "NES",  core: "nes",  exts: ["nes"],         accent: "#ff6b6b", glyph: "pad",      thumbs: "Nintendo - Nintendo Entertainment System" },
-  snes: { label: "SNES",             short: "SNES", core: "snes", exts: ["sfc", "smc"],  accent: "#b59cff", glyph: "pad",      thumbs: "Nintendo - Super Nintendo Entertainment System" },
-  switch: { label: "Switch",         short: "NSW",  app: true,                          accent: "#ff5a5f", glyph: "hybrid" },
-  pc:   { label: "PC & Cloud",       short: "PC",   app: true,                          accent: "#2fd4f0", glyph: "monitor" },
+  gb:     { label: "Game Boy",         short: "GB",   core: "gb",   exts: ["gb"],         accent: "#9fd356" },
+  gbc:    { label: "Game Boy Color",   short: "GBC",  core: "gb",   exts: ["gbc"],        accent: "#c08cff" },
+  gba:    { label: "Game Boy Advance", short: "GBA",  core: "gba",  exts: ["gba"],        accent: "#7c8bff" },
+  nds:    { label: "Nintendo DS",      short: "DS",   core: "nds",  exts: ["nds"],        accent: "#5ec8ff" },
+  nes:    { label: "NES",              short: "NES",  core: "nes",  exts: ["nes"],        accent: "#ff6b6b" },
+  snes:   { label: "SNES",             short: "SNES", core: "snes", exts: ["sfc", "smc"], accent: "#b59cff" },
+  switch: { label: "Switch",           short: "NSW",  app: true,                         accent: "#ff5a5f" },
+  pc:     { label: "PC & Cloud",       short: "PC",   app: true,                         accent: "#2fd4f0" },
 };
 
 // The tabs shown at the top of the home screen.

@@ -55,6 +55,8 @@ async function boot() {
   window.EJS_language = "en-US";
   window.EJS_disableAutoLang = false;
   window.EJS_threads = false;
+  window.EJS_disableDatabases = true;
+  window.EJS_forceLegacyCores = sys.core !== "nds";   // only the DS core ships in both WebGL versions      // the hub already stores games and cores; don't keep second copies
   window.EJS_Buttons = { netplay: false, cacheManager: false, screenRecord: false, exitEmulation: false, diskButton: false };
   window.EJS_defaultOptions = { "save-save-interval": "30" };
   window.EJS_onGameStart = () => tellParent("started");

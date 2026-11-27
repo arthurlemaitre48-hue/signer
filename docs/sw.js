@@ -1,5 +1,5 @@
 // Game Hub service worker: makes the hub and the emulator work offline.
-const VERSION = "gamehub-v3";
+const VERSION = "gamehub-v4";
 const SHELL = [
   "./", "index.html", "app.css", "app.js", "db.js", "play.html", "manifest.webmanifest",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
@@ -8,7 +8,7 @@ const SHELL = [
   // Default (WebGL1) cores, so every system works offline right after install.
   ...["gambatte", "mgba", "fceumm", "snes9x"].flatMap(c => [`emulatorjs/cores/reports/${c}.json`, `emulatorjs/cores/${c}-legacy-wasm.data`]),
   "emulatorjs/cores/reports/melonds.json", "emulatorjs/cores/melonds-wasm.data",   // DS defaults to WebGL2
-  "art.js",
+  "art.js", "boxart.js",
 ];
 
 self.addEventListener("install", e => {
@@ -26,13 +26,13 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
-  // Box art: cache forever once seen.
-  if (url.hostname === "thumbnails.libretro.com") {
+  // Box art and screenshots: cache forever once seen.
+  if (url.hostname === "raw.githubusercontent.com" && url.pathname.startsWith("/libretro-thumbnails/")) {
     e.respondWith(caches.open("gamehub-art").then(async c => {
       const hit = await c.match(req);
       if (hit) return hit;
       const res = await fetch(req);
-      if (res.ok || res.type === "opaque") c.put(req, res.clone());
+      if (res.ok) c.put(req, res.clone());
       return res;
     }));
     return;

@@ -1,5 +1,6 @@
 import { db, SYSTEMS, TABS, EXT_TO_SYSTEM, getSetting, setSetting, uid } from "./db.js";
 import { sceneSVG } from "./art.js";
+import { findArt as matchArt, artUrls, hasCatalogue } from "./boxart.js";
 
 /* ------------------------------------------------------------------ icons */
 const I = {
@@ -25,17 +26,6 @@ const I = {
   share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>',
-};
-
-/* Simple, original silhouettes used on generated covers. */
-const GLYPHS = {
-  handheld: '<svg viewBox="0 0 100 140" fill="currentColor"><path fill-rule="evenodd" d="M14 2h72a12 12 0 0 1 12 12v100a24 24 0 0 1-24 24H14A12 12 0 0 1 2 126V14A12 12 0 0 1 14 2zm6 12a6 6 0 0 0-6 6v44a6 6 0 0 0 6 6h60a6 6 0 0 0 6-6V20a6 6 0 0 0-6-6zM20 95h8v-8h8v8h8v8h-8v8h-8v-8h-8zm52-6a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm-14 10a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"/></svg>',
-  wide: '<svg viewBox="0 0 160 100" fill="currentColor"><path fill-rule="evenodd" d="M30 4h100c18 0 26 14 26 30v32c0 16-8 30-26 30H30C12 96 4 82 4 66V34C4 18 12 4 30 4zm22 16a6 6 0 0 0-6 6v48a6 6 0 0 0 6 6h56a6 6 0 0 0 6-6V26a6 6 0 0 0-6-6zM16 46h7v-7h7v7h7v7h-7v7h-7v-7h-7zm114-10a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm10 14a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"/></svg>',
-  pad: '<svg viewBox="0 0 160 100" fill="currentColor"><path fill-rule="evenodd" d="M40 10h80c22 0 36 18 36 40s-14 40-36 40c-14 0-20-12-30-12H70c-10 0-16 12-30 12C18 90 4 72 4 50s14-40 36-40zM28 44h10V34h10v10h10v10H48v10H38V54H28zm92-12a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm-14 16a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm28 0a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM70 46h8v6h-8zm14 0h8v6h-8z"/></svg>',
-  hybrid: '<svg viewBox="0 0 180 100" fill="currentColor"><path fill-rule="evenodd" d="M22 6h18v88H22A18 18 0 0 1 4 76V24A18 18 0 0 1 22 6zm118 0h18a18 18 0 0 1 18 18v52a18 18 0 0 1-18 18h-18zM46 6h88v88H46zm8 10v68h72V16zM22 30a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm136 26a7 7 0 1 1 0 14 7 7 0 0 1 0-14z"/></svg>',
-  monitor: '<svg viewBox="0 0 160 130" fill="currentColor"><path fill-rule="evenodd" d="M14 4h132a10 10 0 0 1 10 10v80a10 10 0 0 1-10 10H96l6 16h14v8H44v-8h14l6-16H14A10 10 0 0 1 4 94V14A10 10 0 0 1 14 4zm4 12v74h124V16z"/></svg>',
-  dual: '<svg viewBox="0 0 120 150" fill="currentColor"><path fill-rule="evenodd" d="M12 2h96a10 10 0 0 1 10 10v54H2V12A10 10 0 0 1 12 2zm10 10v46h76V12zM2 76h116v62a10 10 0 0 1-10 10H12A10 10 0 0 1 2 138zm28 10v48h60V86zM10 98h6v-6h6v6h6v6h-6v6h-6v-6h-6zm96-6a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm-8 12a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>',
-  book: '<svg viewBox="0 0 120 120" fill="currentColor"><path fill-rule="evenodd" d="M60 22C46 12 26 10 8 14v86c18-4 38-2 52 8 14-10 34-12 52-8V14c-18-4-38-2-52 8zm-6 10v62c-11-6-24-8-36-7V23c12-1 25 1 36 9zm12 0c11-8 24-10 36-9v64c-12-1-25 1-36 7z"/></svg>',
 };
 
 /* ------------------------------------------------------------------ helpers */
@@ -66,7 +56,7 @@ function ago(ts) {
 
 /** "Legend of Zelda, The - The Minish Cap (USA) [!].gba" -> "The Legend of Zelda: The Minish Cap" */
 function prettyName(fileName) {
-  let n = fileName.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ");
+  let n = fileName.replace(/\.[a-z0-9]{1,4}$/i, "").replace(/[_]+/g, " ");   // only strip a real file extension
   n = n.replace(/\s*[\[(][^\])]*[\])]/g, "").replace(/\s+/g, " ").trim();
   n = n.replace(/^(.*?), (The|A|An)( - |$)/i, "$2 $1$3");
   n = n.replace(/ - /g, ": ");
@@ -106,11 +96,9 @@ function sound(kind) {
 /* ------------------------------------------------------------------ state */
 const BUILTINS = [
   { id: "builtin-melonx", kind: "app", builtin: true, system: "switch", name: "MeloNX", url: "melonx://", guide: "switch", site: "https://melonx.org", blurb: "Opens the MeloNX app · Switch games" },
-  { id: "builtin-switch", kind: "guide", builtin: true, system: "switch", name: "Set up Switch", guide: "switch", blurb: "How to install MeloNX on iPhone" },
   { id: "builtin-madeira", kind: "app", builtin: true, system: "pc", name: "Madeira", url: "madeira://", guide: "madeira", site: "https://github.com/willfaust/Madeira", blurb: "Opens the Madeira app · Windows games" },
   { id: "builtin-xcloud", kind: "link", builtin: true, system: "pc", name: "Xbox Cloud Gaming", url: "https://www.xbox.com/play", blurb: "Stream PC & Xbox games · xbox.com/play" },
   { id: "builtin-gfn", kind: "link", builtin: true, system: "pc", name: "GeForce NOW", url: "https://play.geforcenow.com", blurb: "Stream your Steam & Epic games" },
-  { id: "builtin-pcguide", kind: "guide", builtin: true, system: "pc", name: "PC games guide", guide: "pc", blurb: "Madeira, streaming, and what to expect" },
 ];
 
 const state = {
@@ -138,18 +126,21 @@ function itemsFor(tabId) {
   const inTab = it => !tab.systems || tab.systems.includes(it.system);
   const mine = state.games.filter(inTab).sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || (b.addedAt || 0) - (a.addedAt || 0));
   const builtins = BUILTINS.filter(b => inTab(b) && !state.hidden.includes(b.id));
-  const list = [...mine, ...builtins];
-  const appTab = tab.systems && tab.systems.every(s => SYSTEMS[s].app);
-  list.push({ id: "add", kind: "add", system: tab.systems ? tab.systems[0] : null, appTab, name: appTab ? "Add a shortcut" : "Add games" });
-  return list;
+  const appTab = !!tab.systems && tab.systems.every(s => SYSTEMS[s].app);
+  const add = { id: "add", kind: "add", system: tab.systems ? tab.systems[0] : null, appTab, name: appTab ? "Add a shortcut" : "Add games" };
+  // In game tabs with nothing imported yet, "Add games" comes first.
+  return mine.length || appTab ? [...mine, ...builtins, add] : [add, ...builtins];
 }
 
 /* ------------------------------------------------------------------ covers */
+/** Box art, title screen and gameplay screenshot URLs for an item (custom cover wins for the box). */
+function imagesFor(item) {
+  const urls = artUrls(item.art);
+  return { box: state.covers.get(item.id) || urls.box, custom: state.covers.has(item.id), snap: urls.snap, title: urls.title };
+}
+
 function colorsFor(item) {
-  const sys = SYSTEMS[item.system];
-  const base = sys ? hexToHue(sys.accent) : 230;
-  const h = (base + (hash(item.name) % 56) - 28 + 360) % 360;
-  return { g1: `hsl(${h} 74% 60%)`, g2: `hsl(${(h + 38) % 360} 62% 22%)`, c: sys ? sys.accent : "#8f9bff" };
+  return { c: SYSTEMS[item.system]?.accent || "#8f9bff" };
 }
 
 function coverHTML(item) {
@@ -158,19 +149,13 @@ function coverHTML(item) {
     return `<div class="cover"><div><div class="plus">${I.plus}</div><div class="lbl">${esc(item.name)}</div>
       <div class="sub">${item.appTab ? "Make a tile for each game. It opens MeloNX, Madeira or any app" : "Pick .gb .gbc .gba .nds .nes .sfc or .zip files from the Files app"}</div></div></div>`;
   }
-  const { g1, g2 } = colorsFor(item);
-  const custom = state.covers.get(item.id);
+  const img = imagesFor(item);
   let imgs = "", cls = "";
-  if (custom) { imgs = `<img class="fg" src="${custom}" alt="">`; cls = "art photo"; }
-  else if (item.coverUrl) { imgs = `<img class="bg" src="${esc(item.coverUrl)}" alt="" loading="lazy"><img class="fg" src="${esc(item.coverUrl)}" alt="" loading="lazy" data-fallback="1">`; cls = "art"; }
-  // Guides keep the simple style; games and shortcuts get a generated scene underneath any box art.
-  const art = item.kind === "guide"
-    ? `<div class="glyph">${GLYPHS.book}</div>`
-    : sceneSVG(item.id + "|" + item.name, sys.accent ? hexToHue(sys.accent) : 230, hash(item.name + "|" + item.system));
-  return `<div class="cover ${cls} ${item.kind === "guide" ? "" : "scenic"}" style="--g1:${g1};--g2:${g2}">
-    ${art}<div class="shine"></div><div class="scrim"></div>${imgs}
-    <span class="sys">${esc(item.kind === "guide" ? "GUIDE" : sys.short || "")}</span>
-    <div class="ttl">${esc(item.name)}</div></div>`;
+  if (img.custom) { imgs = `<img class="fg" src="${img.box}" alt="">`; cls = "art photo"; }
+  else if (img.box) { imgs = `<img class="bg" src="${esc(img.box)}" alt="" loading="lazy"><img class="fg" src="${esc(img.box)}" alt="" loading="lazy">`; cls = "art"; }
+  const scene = sceneSVG(item.id + "|" + item.name, sys.accent ? hexToHue(sys.accent) : 230, hash(item.name + "|" + item.system));
+  return `<div class="cover ${cls}">${scene}<div class="shine"></div><div class="scrim"></div>${imgs}
+    <span class="sys">${esc(sys.short || "")}</span><div class="ttl">${esc(item.name)}</div></div>`;
 }
 
 // If remote box art fails to load, fall back to the generated cover.
@@ -253,9 +238,10 @@ function setFocus(i, force) {
   if (it.kind === "rom") { meta = ago(it.lastPlayed); label = "Play"; }
   else if (it.kind === "link") { meta = it.blurb || hostOf(it.url); label = "Open"; icon = I.share; }
   else if (it.kind === "app") { meta = it.blurb; label = "Open app"; icon = I.play; }
-  else if (it.kind === "guide") { meta = it.blurb; label = "Read"; icon = I.book; }
   else { meta = it.appTab ? "Launch other apps from your hub" : "Your games stay on this phone"; label = it.appTab ? "Add shortcut" : "Add games"; icon = I.plus; }
-  const pill = it.kind === "add" ? "NEW" : it.kind === "guide" ? "GUIDE" : (sys?.short || "");
+  const pill = it.kind === "add" ? "NEW" : (sys?.short || "");
+  const img = it.kind === "add" ? {} : imagesFor(it);
+  setBackdrop(img.snap || img.title || img.box || null);
 
   const details = $("#details");
   details.classList.remove("fade-swap"); void details.offsetWidth; details.classList.add("fade-swap");
@@ -352,13 +338,94 @@ function tick() {
 }
 
 /* ------------------------------------------------------------------ actions */
+/** The main action: play a game, open a link or app, or add games. */
 function activate(it) {
   if (!it) return;
   if (it.kind === "rom") return play(it);
   if (it.kind === "link") return openLink(it);
   if (it.kind === "app") return openApp(it);
-  if (it.kind === "guide") return openGuide(it.guide);
   if (it.kind === "add") return it.appTab ? openShortcutForm(it.system) : openAdd();
+}
+
+/* ------------------------------------------------------------------ home backdrop */
+// The focused game's screenshot, blurred behind the home screen.
+const backdrops = [...document.querySelectorAll(".backdrop img")];
+let backdropUrl = null, backdropFront = 0;
+function setBackdrop(url) {
+  if (url === backdropUrl) return;
+  backdropUrl = url;
+  const next = backdrops[1 - backdropFront], cur = backdrops[backdropFront];
+  if (!url) { cur.classList.remove("on"); next.classList.remove("on"); return; }
+  next.onload = () => { if (backdropUrl !== url) return; next.classList.add("on"); cur.classList.remove("on"); backdropFront = 1 - backdropFront; };
+  next.onerror = () => {};
+  next.src = url;
+}
+
+/* ------------------------------------------------------------------ game page */
+const gpage = $("#gamePage");
+let pageItem = null;
+
+function openGame(it) {
+  if (!it || it.kind === "add") return activate(it);
+  pageItem = it;
+  sound("select");
+  const sys = SYSTEMS[it.system] || {};
+  const img = imagesFor(it);
+  const hero = img.snap || img.title;
+  const scene = sceneSVG(it.id + "|" + it.name, sys.accent ? hexToHue(sys.accent) : 230, hash(it.name + "|" + it.system));
+  const shots = [img.title, img.snap].filter(Boolean);
+  const facts = [];
+  if (it.kind === "rom") {
+    facts.push(["System", sys.label], ["Played", it.plays ? `${it.plays} time${it.plays === 1 ? "" : "s"} · ${ago(it.lastPlayed).replace(/^Played /, "")}` : "Not yet"]);
+    if (it.fileName) facts.push(["File", it.fileName]);
+    if (it.size) facts.push(["Size", fmtSize(it.size)]);
+  } else {
+    facts.push(["Opens", it.kind === "app" ? `the ${it.name} app` : hostOf(it.url)], ["Section", sys.label]);
+  }
+  const label = it.kind === "rom" ? "Play" : it.kind === "app" ? "Open app" : "Open";
+  gpage.style.setProperty("--accent", sys.accent || "#8f9bff");
+  gpage.innerHTML = `
+    <div class="gp-hero ${hero ? "shot" : ""}">${hero ? `<img src="${esc(hero)}" alt="">` : scene}<div class="gp-fade"></div></div>
+    <button class="gp-back" aria-label="Back">${I.back}</button>
+    <div class="gp-body">
+      <div class="gp-head">
+        <div class="gp-box">${coverHTML(it)}</div>
+        <div class="gp-info"><span class="pill">${esc(sys.short || "")}</span><h2>${esc(it.name)}</h2><p>${esc(sys.label || "")}</p></div>
+      </div>
+      <div class="gp-actions">
+        <button class="btn-play big" data-gp="play">${it.kind === "rom" ? I.play : I.share}<span>${label}</span></button>
+        <button class="btn-round" data-gp="more" aria-label="Options">${I.dots}</button>
+      </div>
+      ${shots.length ? `<h4>Screenshots</h4><div class="gp-shots">${shots.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>` : ""}
+      ${it.kind === "app" ? `<button class="btn-wide ghost" data-gp="guide">How to install ${esc(it.name)}</button>` : ""}
+      <h4>Details</h4>
+      <dl class="gp-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+    </div>`;
+  gpage.scrollTop = 0;
+  gpage.classList.add("open");
+}
+
+function closeGame() {
+  if (!gpage.classList.contains("open")) return false;
+  gpage.classList.remove("open");
+  pageItem = null;
+  return true;
+}
+
+gpage.addEventListener("click", e => {
+  const b = e.target.closest("[data-gp], .gp-back");
+  if (!b || !pageItem) return;
+  if (b.classList.contains("gp-back")) { sound("back"); closeGame(); return; }
+  const act = b.dataset.gp, it = pageItem;
+  if (act === "play") activate(it);
+  if (act === "more") openOptions(it);
+  if (act === "guide") openGuide(it.guide);
+});
+// Pictures that fail to load just disappear.
+gpage.addEventListener("error", e => { if (e.target.tagName === "IMG" && !e.target.closest(".cover")) e.target.remove(); }, true);
+
+function fmtSize(n) {
+  return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB";
 }
 
 const player = $("#player"), frame = $("#frame");
@@ -583,14 +650,14 @@ function openOptions(it) {
   if (it.kind === "link") rows.push(row("edit", I.link, "Edit shortcut", esc(it.url)));
   rows.push(row("web", I.search, "Find a cover online", "Opens an image search. Long-press one, then Save to Photos"));
   rows.push(row("cover", I.image, "Choose cover from Photos", "Box art you saved, screenshots, anything"));
-  if (it.kind === "rom" && sys?.thumbs) rows.push(row("art", I.wand, "Find box art again", "Matches by file name"));
-  if (state.covers.has(it.id) || it.coverUrl) rows.push(row("plain", I.swap, "Use the generated cover"));
+  if (it.kind === "rom" && hasCatalogue(it.system)) rows.push(row("art", I.wand, "Find box art again", "Matches the game by its name"));
+  if (state.covers.has(it.id) || it.art) rows.push(row("plain", I.swap, "Use the generated artwork"));
   if (it.kind === "rom") rows.push(row("system", I.swap, "Change system", sys?.label));
   rows.push(row("delete", I.trash, "Remove from Game Hub", it.kind === "rom" ? "Deletes the game file from this hub" : "", "danger"));
-  openSheet(`<h3>${esc(it.name)}</h3><p class="lead">${esc(sys?.label || "")}${it.fileName ? " · " + esc(it.fileName) : ""}${it.size ? " · " + (it.size < 1048576 ? Math.max(1, Math.round(it.size / 1024)) + " KB" : (it.size / 1048576).toFixed(1) + " MB") : ""}</p>
+  openSheet(`<h3>${esc(it.name)}</h3><p class="lead">${esc(sys?.label || "")}${it.fileName ? " · " + esc(it.fileName) : ""}${it.size ? " · " + fmtSize(it.size) : ""}</p>
     <div class="list">${rows.join("")}</div>`);
   const on = (act, fn) => { const b = sheet.querySelector(`[data-act="${act}"]`); if (b) b.onclick = fn; };
-  on("rename", () => formSheet("Rename", "Name", it.name, async v => { it.name = v; await db.put("games", it); refresh(it.id); }));
+  on("rename", () => formSheet("Rename", "Name", it.name, async v => { it.name = v; it.renamed = true; await db.put("games", it); afterEdit(it); }));
   on("edit", () => openShortcutForm(it.system, it));
   on("cover", () => { coverTarget = it; closeSheet(); $("#coverPicker").click(); });
   on("web", () => {
@@ -599,18 +666,18 @@ function openOptions(it) {
     closeSheet();
     toast("Save an image, then pick “Choose cover from Photos”");
   });
-  on("art", async () => { closeSheet(); it.coverTried = false; it.coverUrl = null; await db.put("games", it); toast("Looking for box art…"); findArt(it, true); });
-  on("plain", async () => { await db.del("covers", it.id); it.coverUrl = null; it.coverTried = true; await db.put("games", it); closeSheet(); refresh(it.id); });
+  on("art", async () => { closeSheet(); await db.del("covers", it.id); await lookUpArt(it, true); });
+  on("plain", async () => { await db.del("covers", it.id); it.art = null; it.artV = ART_VERSION; it.noArt = true; await db.put("games", it); closeSheet(); afterEdit(it); });
   on("system", () => {
     const opts = Object.entries(SYSTEMS).filter(([, s]) => !s.app);
     openSheet(`<h3>Change system</h3><p class="lead">Pick the console this game is for.</p>${segHTML("sys", opts.map(([id, s]) => [id, s.label]), it.system)}<button class="btn-wide" id="sysSave">Save</button>`);
     wireSegs(sheet);
-    $("#sysSave").onclick = async () => { it.system = segVal(sheet, "sys"); it.coverTried = false; it.coverUrl = null; await db.put("games", it); closeSheet(); refresh(it.id); findArt(it); };
+    $("#sysSave").onclick = async () => { it.system = segVal(sheet, "sys"); it.art = null; it.artV = 0; it.noArt = false; await db.put("games", it); closeSheet(); await lookUpArt(it); };
   });
   on("delete", async () => {
     if (!confirm(`Remove “${it.name}”?`)) return;
     await db.del("games", it.id); await db.del("roms", it.id); await db.del("covers", it.id);
-    closeSheet(); toast("Removed"); refresh();
+    closeSheet(); closeGame(); toast("Removed"); refresh();
   });
 }
 
@@ -620,8 +687,8 @@ $("#coverPicker").addEventListener("change", async e => {
   const blob = await downscale(f, 900);
   await db.put("covers", { id: coverTarget.id, blob });
   toast("Cover updated");
-  refresh(coverTarget.id);
-  coverTarget = null;
+  const it = coverTarget; coverTarget = null;
+  afterEdit(it);
 });
 
 async function downscale(file, max) {
@@ -649,7 +716,7 @@ $("#filePicker").addEventListener("change", async e => {
   const tab = TABS.find(t => t.systems && t.systems.includes(last.system));
   if (state.tab !== "all" && tab) state.tab = tab.id;
   await refresh(last.id);
-  findArtQueue();
+  artQueue();
 });
 
 async function importFile(f) {
@@ -666,8 +733,7 @@ async function importFile(f) {
   if (!system) system = await askSystem(f.name);
   if (!system) return null;
   const id = uid();
-  const data = new Blob([await f.arrayBuffer()], { type: "application/octet-stream" });
-  await db.put("roms", { id, blob: data });
+  await db.put("roms", { id, blob: f.slice(0, f.size, "application/octet-stream") });
   const rec = { id, kind: "rom", name: prettyName(romName), system, fileName: f.name, romName, size: f.size, addedAt: Date.now(), plays: 0 };
   await db.put("games", rec);
   return rec;
@@ -705,58 +771,49 @@ async function zipNames(file) {
 }
 
 /* ------------------------------------------------------------------ box art */
-// Covers come from the libretro thumbnail project, matched by No-Intro style file names.
-const THUMBS = "https://thumbnails.libretro.com/";
-const thumbSafe = s => s.replace(/[&*/:`<>?\\|"]/g, "_");
+const ART_VERSION = 2;   // bump to re-match every game after improving the matcher
 
-function artCandidates(game) {
-  const sys = SYSTEMS[game.system];
-  if (!sys?.thumbs) return [];
-  const base = (game.romName || game.fileName || game.name).replace(/\.[^.]+$/, "").trim();
-  const names = [base];
-  if (!/\(/.test(base)) for (const r of ["(USA)", "(USA, Europe)", "(Europe)", "(World)", "(Japan)", "(USA, Australia)"]) names.push(`${base} ${r}`);
-  const dirs = [sys.thumbs];
-  if (game.system === "gbc") dirs.push(SYSTEMS.gb.thumbs);
-  if (game.system === "gb") dirs.push(SYSTEMS.gbc.thumbs);
-  const out = [];
-  for (const d of dirs) for (const n of names) out.push(`${THUMBS}${encodeURIComponent(d)}/Named_Boxarts/${encodeURIComponent(thumbSafe(n))}.png`);
-  return out;
+/** Store a match, and use the catalogue's proper title unless the player renamed the game. */
+function applyArt(game, art) {
+  game.art = art;
+  if (art && !game.renamed) game.name = prettyName(art.name);
 }
 
-const probe = url => new Promise(res => {
-  const img = new Image();
-  const t = setTimeout(() => { img.src = ""; res(false); }, 7000);
-  img.onload = () => { clearTimeout(t); res(img.naturalWidth > 8); };
-  img.onerror = () => { clearTimeout(t); res(false); };
-  img.src = url;
-});
-
-async function findArt(game, announce) {
-  if (!navigator.onLine) { if (announce) toast("You're offline"); return; }
-  for (const url of artCandidates(game)) {
-    if (await probe(url)) {
-      game.coverUrl = url; game.coverTried = true;
-      await db.put("games", game);
-      if (announce) toast("Box art found");
-      refresh();
-      return true;
-    }
+async function lookUpArt(game, announce) {
+  try {
+    applyArt(game, await matchArt(game));
+    game.artV = ART_VERSION;
+    game.noArt = false;
+    await db.put("games", game);
+    if (announce) toast(game.art ? "Box art found" : "No box art found. Try “Find a cover online”");
+    afterEdit(game);
+  } catch {
+    if (announce) toast("Couldn't look up box art. Check your connection");
   }
-  game.coverTried = true;
-  await db.put("games", game);
-  if (announce) toast("No box art found. Try “Choose cover from Photos”");
-  return false;
 }
 
 let artRunning = false;
-async function findArtQueue() {
-  if (artRunning) return;
+async function artQueue() {
+  if (artRunning || !navigator.onLine) return;
   artRunning = true;
+  let changed = false;
   try {
     for (const g of await db.all("games")) {
-      if (g.kind === "rom" && !g.coverTried && !g.coverUrl && !state.covers.has(g.id)) await findArt(g);
+      if (g.kind !== "rom" || g.noArt || g.artV === ART_VERSION || !hasCatalogue(g.system)) continue;
+      try { applyArt(g, await matchArt(g)); } catch { continue; }
+      g.artV = ART_VERSION;
+      delete g.coverUrl; delete g.coverTried;   // fields from the old matcher
+      await db.put("games", g);
+      changed = true;
     }
   } finally { artRunning = false; }
+  if (changed) refresh();
+}
+
+/** Re-render after a game changed, keeping the game page in sync. */
+async function afterEdit(it) {
+  await refresh(it.id);
+  if (pageItem && pageItem.id === it.id) openGame(state.games.find(g => g.id === it.id) || it);
 }
 
 /* ------------------------------------------------------------------ guide + settings */
@@ -767,17 +824,17 @@ function openGuide(section) {
     <details ${section === "install" ? "open" : ""} data-g="install"><summary>Put Game Hub on your Home Screen<span class="tag ok">EASY</span></summary><div class="body">
       <ol><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b>, then <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Game Hub from the new icon. It runs full screen, with no browser bars.</li></ol>
       Your games and saves are kept in the Home Screen app. Keep a copy of your game files in the Files app as a backup.</div></details>
-    <details ${section === "retro" ? "open" : ""} data-g="retro"><summary>Game Boy, GBA, DS, NES, SNES<span class="tag ok">WORKS HERE</span></summary><div class="body">
+    <details ${section === "retro" ? "open" : ""} data-g="retro"><summary>Add and play games<span class="tag ok">WORKS HERE</span></summary><div class="body">
       <ul><li>Tap <b>+</b>, then <b>Import game files</b>, and pick <code>.gb .gbc .gba .nds .nes .sfc .smc</code> or <code>.zip</code> files from the Files app.</li>
-      <li>Only use games you dumped from cartridges you own, or free homebrew games (itch.io has lots).</li>
-      <li>In-game saves are stored automatically. The emulator's bottom menu also has <b>save states</b>.</li>
-      <li><b>Controllers:</b> pair an Xbox, PlayStation or MFi controller in iPhone Settings, then Bluetooth. It works in the menu and in games. Hold <b>Select + Start</b> to return to the hub.</li>
-      <li><b>DS</b> games are heavier: newer iPhones play most of them well. Touch the bottom screen to use the stylus.</li>
-      <li><b>Covers:</b> name files the No-Intro way (e.g. <code>Pokemon - Emerald Version (USA, Europe).gba</code>) and the real box art appears automatically. Otherwise every game gets its own generated artwork. To use any image, open a game's <b>⋯</b> menu, tap <b>Find a cover online</b>, save an image, then tap <b>Choose cover from Photos</b>.</li></ul></div></details>
-    <details ${section === "apps" ? "open" : ""} data-g="apps"><summary>Use emulator apps from the hub<span class="tag ok">OPTIONAL</span></summary><div class="body">
-      Apps like <b>Delta</b> (free on the App Store, covers GB/GBC/GBA/NES/SNES/N64/DS) or <b>Manic EMU</b> (adds 3DS and PSP) can live in your hub too:
-      <ol><li>In Delta, share a game and copy its link.</li><li>In Game Hub, tap <b>+</b>, then <b>Add an app or website shortcut</b>, then <b>App link</b>, and paste it.</li></ol>
-      For any other app, make a Shortcut in the Shortcuts app with the <b>Open App</b> action, then add it here as an <b>iOS Shortcut</b> tile.</div></details>
+      <li><b>Pictures:</b> box art, title screens and screenshots appear automatically for most games, matched by name. If one is missing or wrong, open the game, tap <b>⋯</b>, then <b>Find a cover online</b> or <b>Choose cover from Photos</b>.</li>
+      <li><b>Saves</b> happen automatically. The emulator's menu (top right while playing) also has <b>save states</b>.</li>
+      <li><b>Controllers:</b> pair an Xbox, PlayStation or MFi controller in iPhone Settings, under Bluetooth. Hold <b>Select + Start</b> in a game to come back to the hub.</li>
+      <li><b>DS</b> games are heavier. Newer iPhones play most of them well.</li></ul></div></details>
+    <details ${section === "free" ? "open" : ""} data-g="free"><summary>Free games to try<span class="tag ok">LEGAL</span></summary><div class="body">
+      Only play games you own, or games that are free. These are free and legal:
+      <ul><li><a href="https://hh.gbdev.io" target="_blank" rel="noopener"><b>Homebrew Hub</b></a> has hundreds of free fan-made Game Boy, Game Boy Color, GBA and NES games. Download one, then import it here.</li>
+      <li><a href="https://itch.io/games/free/tag-gameboy" target="_blank" rel="noopener"><b>itch.io</b></a> has free Game Boy games made with GB Studio, and free Windows games for Madeira.</li>
+      <li>Your own cartridges can be copied with a USB cartridge reader (for example the GB Operator).</li></ul></div></details>
     <details ${section === "switch" ? "open" : ""} data-g="switch"><summary>Nintendo Switch (MeloNX)<span class="tag hard">ADVANCED</span></summary><div class="body">
       No browser can run Switch games, so the <b>MeloNX</b> tile in the Switch tab opens the MeloNX app. MeloNX is free, but it isn't on the App Store: you sideload it, and it needs <b>JIT</b> to run.
       <ol><li><b>Get MeloNX</b> from its official site, <a href="https://melonx.org" target="_blank" rel="noopener">melonx.org</a>.</li>
@@ -866,14 +923,13 @@ $("#btnGuideTop").addEventListener("click", () => openGuide());
 $("#searchInput").addEventListener("input", renderLibrary);
 $("#grid").addEventListener("click", e => {
   const b = e.target.closest(".gitem"); if (!b) return;
-  const g = state.games.find(x => x.id === b.dataset.id);
-  activate(g);
+  openGame(state.games.find(x => x.id === b.dataset.id));
 });
 $("#tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if (b) switchTab(b.dataset.tab); });
 carousel.addEventListener("click", e => {
   const t = e.target.closest(".tile"); if (!t) return;
   const i = +t.dataset.i;
-  if (i === state.focus) activate(state.items[i]);
+  if (i === state.focus) openGame(state.items[i]);
   else scrollToIndex(i);
 });
 $("#btnPlay").addEventListener("click", () => activate(state.items[state.focus]));
@@ -892,6 +948,7 @@ carousel.addEventListener("contextmenu", e => e.preventDefault());
 /* ------------------------------------------------------------------ keyboard + controller */
 function back() {
   if (closeSheet()) { sound("back"); return; }
+  if (closeGame()) { sound("back"); return; }
   if (state.view !== "home") { sound("back"); setView("home"); }
 }
 
@@ -901,7 +958,7 @@ document.addEventListener("keydown", e => {
   const k = e.key;
   if (k === "ArrowRight") { move(1); e.preventDefault(); }
   else if (k === "ArrowLeft") { move(-1); e.preventDefault(); }
-  else if (k === "Enter" || k === " ") { if (!sheet.classList.contains("open")) activate(state.items[state.focus]); e.preventDefault(); }
+  else if (k === "Enter" || k === " ") { if (!sheet.classList.contains("open")) activate(pageItem || state.items[state.focus]); e.preventDefault(); }
   else if (k === "Escape" || k === "Backspace") back();
   else if (k === "]" || k === "e") cycleTab(1);
   else if (k === "[" || k === "q") cycleTab(-1);
@@ -924,9 +981,9 @@ function padLoop() {
       } else pad.held[dir] = false;
     }
     const pressed = i => btn(i) && !pad.prev[i];
-    if (pressed(0)) { if (!sheet.classList.contains("open")) { if (state.view === "library") setView("home"); activate(state.items[state.focus]); } }
+    if (pressed(0) && !sheet.classList.contains("open")) activate(pageItem || state.items[state.focus]);
     if (pressed(1)) back();
-    if (pressed(2) && !sheet.classList.contains("open")) openOptions(state.items[state.focus]);
+    if (pressed(2) && !sheet.classList.contains("open")) openGame(state.items[state.focus]);
     if (pressed(3)) setView(state.view === "library" ? "home" : "library");
     if (pressed(4)) cycleTab(-1);
     if (pressed(5)) cycleTab(1);
@@ -961,7 +1018,7 @@ async function boot() {
   setInterval(tick, 15000);
   await refresh();
   startPad();
-  findArtQueue();
+  artQueue();
 
   if (isIOS && !standalone && !(await getSetting("installDismissed", false))) {
     $("#install").classList.remove("hidden");
