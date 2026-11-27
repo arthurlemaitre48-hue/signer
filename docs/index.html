@@ -66,7 +66,6 @@
   <button class="on" data-dock="home" aria-label="Accueil"></button>
   <button data-dock="library" aria-label="Bibliothèque"></button>
   <button class="add" data-dock="add" aria-label="Ajouter des jeux"></button>
-  <button data-dock="free" aria-label="Jeux gratuits"></button>
   <button data-dock="guide" aria-label="Guide"></button>
 </nav>
 
@@ -74,14 +73,6 @@
   <h2>Bibliothèque</h2>
   <label class="search"><span id="searchIcon"></span><input id="searchInput" type="search" placeholder="Chercher un jeu" autocomplete="off"></label>
   <div class="grid" id="grid"></div>
-</section>
-
-<section class="view" id="freeView" aria-label="Jeux gratuits">
-  <h2>Jeux gratuits</h2>
-  <p class="view-lead">Des jeux gratuits et légaux, créés par des fans qui autorisent le partage. Appuie sur <b>Obtenir</b> et le jeu arrive dans ta bibliothèque.</p>
-  <div class="seg" id="freeFilter"><button class="on" data-f="all">Tout</button><button data-f="gb">Game Boy</button><button data-f="gbc">Game Boy Color</button></div>
-  <div id="freeList"></div>
-  <p class="credit">Jeux de <a href="https://hh.gbdev.io" target="_blank" rel="noopener">Homebrew Hub</a> (base gbdev). Chaque jeu appartient à son auteur, et sa licence est indiquée sur sa page.</p>
 </section>
 
 <section class="gpage" id="gamePage" aria-label="Jeu"></section>

@@ -25,8 +25,6 @@ const I = {
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
   share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
-  gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-4-5-1.5S10 8 12 8zm0 0c1.5-3 5-4 5-1.5S14 8 12 8z"/></svg>',
-  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
   chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>',
 };
 
@@ -126,7 +124,7 @@ function itemsFor(tabId) {
   const tab = TABS.find(t => t.id === tabId) || TABS[0];
   const inTab = it => SYSTEMS[it.system] && (!tab.systems || tab.systems.includes(it.system));
   const mine = state.games.filter(inTab).sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || (b.addedAt || 0) - (a.addedAt || 0));
-  const builtins = BUILTINS.filter(b => inTab(b) && !state.hidden.includes(b.id));
+  const builtins = tab.systems ? BUILTINS.filter(b => inTab(b) && !state.hidden.includes(b.id)) : [];
   const appTab = !!tab.systems && tab.systems.every(s => SYSTEMS[s].app);
   const add = { id: "add", kind: "add", system: tab.systems ? tab.systems[0] : null, appTab, name: appTab ? "Ajouter un raccourci" : "Ajouter des jeux" };
   // In game tabs with nothing imported yet, "Add games" comes first.
@@ -239,7 +237,7 @@ function setFocus(i, force) {
   if (!it) return;
   if (prev !== -1 && prev !== i) sound("tick");
   const sys = SYSTEMS[it.system];
-  setAccent(it.kind === "add" ? (TABS.find(t => t.id === state.tab)?.accent || "#8f9bff") : colorsFor(it).c);
+  setAccent(it.kind === "add" ? (state.tab === "all" ? "#ff7a68" : TABS.find(t => t.id === state.tab)?.accent || "#ff7a68") : colorsFor(it).c);
 
   let meta, label, icon = I.play;
   if (it.kind === "rom") { meta = ago(it.lastPlayed); label = "Jouer"; }
@@ -360,26 +358,25 @@ function activate(it) {
 const heroLayers = [...document.querySelectorAll(".hero-layer")];
 let heroKey = null, heroFront = 0;
 
+const BRAND = { key: "brand", html: '<div class="brand-bg"></div>', brand: true };
+
 function heroFor(it) {
   const wall = state.covers.get("__wallpaper");
-  if (!it || it.kind === "add") {
-    return wall ? { key: "wall:" + wall, html: `<img src="${wall}" alt="">` }
-                : { key: "default", html: sceneSVG("welcome", 255, 20) };
-  }
+  const fallback = wall ? { key: "wall:" + wall, html: `<img src="${wall}" alt="">` } : BRAND;
+  if (!it || it.kind === "add") return fallback;
   const img = imagesFor(it);
   if (img.custom) return { key: "c:" + img.box, html: `<img src="${img.box}" alt="">` };
   const shot = img.snap || img.title;
   if (shot) return { key: shot, html: `<img class="pixel" src="${esc(shot)}" alt="">` };
   if (img.box) return { key: img.box, html: `<img class="soft" src="${esc(img.box)}" alt="">` };
-  if (wall && it.kind !== "rom") return { key: "wall:" + wall, html: `<img src="${wall}" alt="">` };
-  const sys = SYSTEMS[it.system] || {};
-  return { key: "s:" + it.id, html: sceneSVG(it.id + "|" + it.name, sys.accent ? hexToHue(sys.accent) : 230, hash(it.name + "|" + it.system)) };
+  return fallback;
 }
 
 function setHero(it) {
-  const { key, html } = heroFor(it);
+  const { key, html, brand } = heroFor(it);
   if (key === heroKey) return;
   heroKey = key;
+  $("#hero").classList.toggle("brand-on", !!brand);
   const next = heroLayers[1 - heroFront], cur = heroLayers[heroFront];
   next.innerHTML = html;
   const show = () => {
@@ -390,7 +387,7 @@ function setHero(it) {
   const im = next.querySelector("img");
   if (im && !im.complete) {
     im.onload = show;
-    im.onerror = () => { if (heroKey === key) { next.innerHTML = sceneSVG("fallback|" + key, 240, hash(key)); show(); } };
+    im.onerror = () => { if (heroKey === key) { next.innerHTML = BRAND.html; $("#hero").classList.add("brand-on"); show(); } };
   } else show();
 }
 
@@ -584,11 +581,9 @@ function openAdd() {
     <p class="lead">Les jeux que tu importes restent sur ce téléphone. Utilise seulement des jeux que tu possèdes, ou des jeux gratuits.</p>
     <div class="list">
       ${row("import", I.folder, "Importer des fichiers de jeux", "Game Boy, GBA, DS, N64, PS1, NES, SNES, ou un jeu PC (DOS) en .zip")}
-      ${row("free", I.gift, "Jeux gratuits", "Des jeux Game Boy légaux faits par des fans, en un clic")}
       ${row("shortcut", I.link, "Ajouter un raccourci (app ou site)", "iCube, cloud gaming, un lien ou un raccourci iOS")}
     </div>`);
   sheet.querySelector('[data-act="import"]').onclick = () => { closeSheet(); $("#filePicker").click(); };
-  sheet.querySelector('[data-act="free"]').onclick = () => { closeSheet(); setView("free"); };
   sheet.querySelector('[data-act="shortcut"]').onclick = () => openShortcutForm(TABS.find(t => t.id === state.tab)?.systems?.[0] || "gc");
 }
 
@@ -929,13 +924,8 @@ function openGuide(section) {
       Connecte une manette Xbox, PlayStation ou MFi dans <b>Réglages → Bluetooth</b> de l'iPhone. Ensuite tout se fait à la manette :
       <ul><li><b>Croix</b> : se déplacer partout · <b>A</b> : choisir · <b>B</b> : retour</li>
       <li><b>X</b> : options du jeu · <b>Y</b> : bibliothèque · <b>L / R</b> : changer d'onglet</li>
-      <li><b>Start</b> : réglages · <b>Select</b> : jeux gratuits</li>
+      <li><b>Start</b> : réglages · <b>Select</b> : guide</li>
       <li>En jeu, maintiens <b>Select + Start</b> pour revenir au menu.</li></ul>`)}
-    ${sec("free", "Jeux gratuits à essayer", "LÉGAL", "ok", `
-      Joue seulement à des jeux que tu possèdes, ou à des jeux gratuits. Ceux-ci sont gratuits et légaux :
-      <ul><li>Appuie sur l'<b>icône cadeau</b> en bas : plus de 60 jeux Game Boy faits par des fans. <b>Obtenir</b>, et ils sont dans ta bibliothèque.</li>
-      <li><a href="https://hh.gbdev.io" target="_blank" rel="noopener"><b>Homebrew Hub</b></a> en a beaucoup d'autres (GB, GBC, GBA, NES) : télécharge, puis importe-les ici.</li>
-      <li>Tes propres cartouches se copient avec un lecteur de cartouches USB (par exemple le GB Operator).</li></ul>`)}
     ${sec("dos", "Vieux jeux PC (DOS)", "MARCHE ICI", "ok", `
       Game Hub fait tourner les jeux PC des années 90 (DOS) directement, avec des touches à l'écran.
       <ol><li>Mets le jeu en <b>.zip</b> dans l'app Fichiers.</li>
@@ -986,11 +976,12 @@ async function openSettings() {
   openSheet(`<h3>Réglages</h3><p class="lead">${n} élément${n > 1 ? "s" : ""} dans ton hub${usage ? " · " + usage : ""}</p>
     <div class="list">
       ${row("name", I.user, "Ton prénom", state.name || "Affiché dans le message d'accueil")}
-      ${row("wall", I.image, "Fond d'écran", hasWall ? "Ta photo s'affiche quand un jeu n'a pas d'image" : "Choisis une photo pour le fond de l'accueil")}
-      ${hasWall ? row("unwall", I.swap, "Retirer le fond d'écran", "Revenir aux illustrations générées") : ""}
+      ${row("wall", I.image, "Changer le fond d'écran", "Choisis une photo pour le fond de l'accueil")}
+      ${hasWall ? row("unwall", I.swap, "Remettre le fond d'origine", "Revenir à l'image Emulation") : ""}
       <button class="row" data-act="sounds"><span class="ic">${I.sound}</span><span class="tx">Sons du menu</span><span class="toggle ${state.sounds ? "on" : ""}"></span></button>
       ${row("persist", I.shield, persisted ? "Stockage protégé" : "Protéger mes jeux", persisted ? "Le navigateur ne videra pas ta bibliothèque" : "Demande au navigateur de ne pas vider ta bibliothèque")}
       ${state.hidden.length ? row("unhide", I.eye, "Afficher les tuiles masquées", `${state.hidden.length} masquée${state.hidden.length > 1 ? "s" : ""}`) : ""}
+      ${row("art", I.wand, "Rechercher toutes les jaquettes", "Relance la recherche d'images pour tous tes jeux")}
       ${row("guide", I.book, "Ouvrir le guide")}
     </div>
     <div class="list">${row("wipe", I.trash, "Tout supprimer", "Retire tous les jeux, jaquettes et raccourcis", "danger")}</div>
@@ -1003,6 +994,19 @@ async function openSettings() {
   on("persist", async () => { const ok = navigator.storage?.persist ? await navigator.storage.persist() : false; toast(ok ? "Stockage protégé" : "Ajoute d'abord Game Hub à ton écran d'accueil"); closeSheet(); });
   on("unhide", async () => { state.hidden = []; await setSetting("hidden", []); closeSheet(); refresh(); });
   on("guide", () => openGuide());
+  on("art", async () => {
+    closeSheet();
+    const games = (await db.all("games")).filter(g => g.kind === "rom" && hasCatalogue(g.system));
+    if (!games.length) { toast("Ajoute d'abord des jeux"); return; }
+    toast("Recherche des jaquettes…");
+    let found = 0, failed = 0;
+    for (const g of games) {
+      try { applyArt(g, await matchArt(g)); g.artV = ART_VERSION; g.noArt = false; await db.put("games", g); if (g.art) found++; }
+      catch { failed++; }
+    }
+    await refresh();
+    toast(failed ? "Connexion impossible pour certains jeux. Réessaie avec du réseau" : `${found} jaquette${found > 1 ? "s" : ""} trouvée${found > 1 ? "s" : ""} sur ${games.length} jeu${games.length > 1 ? "x" : ""}`);
+  });
   on("wipe", async () => {
     if (!confirm("Supprimer tous les jeux, jaquettes et raccourcis de Game Hub ?")) return;
     await Promise.all(["games", "roms", "covers", "saves"].map(s => db.clear(s)));
@@ -1014,115 +1018,9 @@ async function openSettings() {
 function setView(v) {
   state.view = v;
   $("#library").classList.toggle("open", v === "library");
-  $("#freeView").classList.toggle("open", v === "free");
   document.querySelectorAll(".dock button").forEach(b => b.classList.toggle("on", b.dataset.dock === v));
   if (v === "library") renderLibrary();
-  if (v === "free") renderFree();
 }
-
-/* ------------------------------------------------------------------ free games */
-// Openly licensed homebrew from the gbdev database (Homebrew Hub). Only names and file names
-// are bundled in freegames.json; the games and screenshots download from the database itself.
-const FEATURED = ["tobutobugirldeluxe", "ucity", "libbet", "porklike-gb", "shock-lobster", "aevilia", "big2small", "deved_potion-panic", "rebound", "geometrix"];
-let freeCat = null, freeFilter = "all";
-const busy = new Set();
-
-async function loadFree() {
-  if (!freeCat) {
-    const r = await fetch("freegames.json");
-    if (!r.ok) throw new Error("catalogue " + r.status);
-    const d = await r.json();
-    freeCat = d.games.map(g => ({ ...g, shotUrls: g.shots.map(f => d.base + g.slug + "/" + encodeURIComponent(f)), romUrl: d.base + g.slug + "/" + encodeURIComponent(g.rom) }));
-  }
-  return freeCat;
-}
-
-const owned = slug => state.games.some(g => g.hb && g.hb.slug === slug);
-
-function getBtn(g) {
-  if (owned(g.slug)) return `<button class="get done" data-slug="${esc(g.slug)}">${I.check}<span>Dans ta bibliothèque</span></button>`;
-  if (busy.has(g.slug)) return `<button class="get" data-slug="${esc(g.slug)}" disabled><span>Téléchargement…</span></button>`;
-  return `<button class="get" data-slug="${esc(g.slug)}"><span>Obtenir</span></button>`;
-}
-
-async function renderFree() {
-  const list = $("#freeList");
-  let cat;
-  try { cat = await loadFree(); }
-  catch { list.innerHTML = `<p class="empty-note">Impossible de charger les jeux gratuits. Vérifie ta connexion.</p>`; return; }
-  const shown = cat.filter(g => freeFilter === "all" || g.sys === freeFilter);
-  const feat = FEATURED.map(sl => shown.find(g => g.slug === sl)).filter(Boolean);
-  const rest = shown.filter(g => !feat.includes(g)).sort((a, b) => a.title.localeCompare(b.title));
-  const card = g => `
-    <div class="fcard">
-      <button class="fshot" data-open="${esc(g.slug)}"><img src="${esc(g.shotUrls[0])}" alt="" loading="lazy"></button>
-      <div class="finfo"><div class="fname">${esc(g.title)}</div><div class="fdev">${esc(g.dev || "Inconnu")} · ${esc(SYSTEMS[g.sys].short)}</div></div>
-      ${getBtn(g)}
-    </div>`;
-  list.innerHTML = (feat.length ? `<h4>Nos coups de cœur</h4><div class="fpicks">${feat.map(g => `
-    <div class="fpick">
-      <button class="fpick-art" data-open="${esc(g.slug)}"><img class="blur" src="${esc(g.shotUrls[0])}" alt=""><img src="${esc(g.shotUrls[0])}" alt="" loading="lazy"></button>
-      <div class="fpick-row"><div><div class="fname">${esc(g.title)}</div><div class="fdev">${esc(g.dev || "Inconnu")}</div></div>${getBtn(g)}</div>
-    </div>`).join("")}</div>` : "") +
-    `<h4>Tous les jeux gratuits <span class="n">${shown.length}</span></h4><div class="fgrid">${rest.map(card).join("")}</div>`;
-}
-
-async function getFree(slug) {
-  const g = (await loadFree()).find(x => x.slug === slug);
-  if (!g || busy.has(slug) || owned(slug)) return;
-  busy.add(slug);
-  renderFree();
-  try {
-    const r = await fetch(g.romUrl);
-    if (!r.ok) throw new Error("download " + r.status);
-    const blob = await r.blob();
-    const id = uid();
-    await db.put("roms", { id, blob: blob.slice(0, blob.size, "application/octet-stream") });
-    await db.put("games", {
-      id, kind: "rom", name: g.title, system: g.sys, fileName: g.rom, romName: g.rom, size: blob.size,
-      addedAt: Date.now(), plays: 0, renamed: true, noArt: true, artV: ART_VERSION,
-      hb: { slug: g.slug, dev: g.dev, license: g.license, shots: g.shotUrls, repo: g.repo },
-    });
-    sound("select");
-    toast(`${g.title} ajouté à ta bibliothèque`);
-    await refresh(id);
-  } catch {
-    toast("Téléchargement impossible. Vérifie ta connexion");
-  } finally {
-    busy.delete(slug);
-    if (state.view === "free") renderFree();
-  }
-}
-
-/** A quick preview of a free game before getting it. */
-async function previewFree(slug) {
-  const g = (await loadFree()).find(x => x.slug === slug);
-  if (!g) return;
-  const mine = state.games.find(x => x.hb && x.hb.slug === slug);
-  if (mine) { setView("home"); openGame(mine); return; }
-  openSheet(`<div class="fprev">${g.shotUrls.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>
-    <h3>${esc(g.title)}</h3>
-    <p class="lead">${esc(g.dev || "Inconnu")} · ${esc(SYSTEMS[g.sys].label)} · ${fmtSize(g.size)}${g.tags.length ? " · " + esc(g.tags.join(", ")) : ""}<br>Licence : ${esc(g.license)}</p>
-    <button class="btn-wide" id="prevGet">Obtenir ce jeu</button>`);
-  $("#prevGet").onclick = () => { closeSheet(); getFree(slug); };
-}
-
-$("#freeFilter").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return;
-  freeFilter = b.dataset.f;
-  $("#freeFilter").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
-  renderFree();
-});
-$("#freeList").addEventListener("click", e => {
-  const get = e.target.closest(".get");
-  if (get && !get.disabled) {
-    if (get.classList.contains("done")) { const mine = state.games.find(x => x.hb && x.hb.slug === get.dataset.slug); if (mine) { setView("home"); openGame(mine); } }
-    else getFree(get.dataset.slug);
-    return;
-  }
-  const open = e.target.closest("[data-open]");
-  if (open) previewFree(open.dataset.open);
-});
 
 $("#dock").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -1165,7 +1063,7 @@ carousel.addEventListener("contextmenu", e => e.preventDefault());
 // Everything can be driven with a controller (or arrow keys): the D-pad moves a focus ring
 // between buttons on whatever screen is open, A presses, B goes back.
 //   A = select · B = back · X = game options · Y = library · L/R = previous/next tab
-//   Start = settings · Select = free games · in a game, hold Select + Start to come back.
+//   Start = settings · Select = guide · in a game, hold Select + Start to come back.
 function back() {
   if (closeSheet()) { sound("back"); return; }
   if (closeGame()) { sound("back"); return; }
@@ -1181,7 +1079,6 @@ function activeLayer() {
   if (sheet.classList.contains("open")) return sheet;
   if (gpage.classList.contains("open")) return gpage;
   if (state.view === "library") return $("#library");
-  if (state.view === "free") return $("#freeView");
   return null;
 }
 
@@ -1219,7 +1116,6 @@ function preferredIn(layer) {
   const pick = sel => visibleFocusables(layer).find(el => el.matches(sel));
   if (layer === gpage) return pick('[data-gp="play"]');
   if (layer === sheet) return pick(".row, .btn-wide, input, .seg button, summary") || visibleFocusables(layer)[0];
-  if (layer.id === "freeView") return pick(".get");     // null until the list has loaded; retried next frame
   if (layer.id === "library") return pick(".gitem") || visibleFocusables(layer)[0];
   return visibleFocusables(layer)[0];
 }
@@ -1324,7 +1220,7 @@ function padLoop() {
     if (pressed(3)) { lastInput = "pad"; closeSheet(); closeGame(); setView(state.view === "library" ? "home" : "library"); }
     if (pressed(4) && !activeLayer()) cycleTab(-1);
     if (pressed(5) && !activeLayer()) cycleTab(1);
-    if (pressed(8)) { lastInput = "pad"; closeSheet(); closeGame(); setView(state.view === "free" ? "home" : "free"); }
+    if (pressed(8)) { lastInput = "pad"; if (!sheet.classList.contains("open")) openGuide(); }
     if (pressed(9)) { lastInput = "pad"; if (!sheet.classList.contains("open")) openSettings(); }
     pad.prev = p.buttons.map(b => b.pressed);
     syncNav();
@@ -1344,7 +1240,7 @@ async function boot() {
   $("#btnMore").innerHTML = I.dots;
   $("#searchIcon").innerHTML = I.search;
   $("#installIcon").innerHTML = I.share;
-  const dockIcons = { home: I.home, library: I.grid, add: I.plus, free: I.gift, guide: I.book };
+  const dockIcons = { home: I.home, library: I.grid, add: I.plus, guide: I.book };
   document.querySelectorAll(".dock button").forEach(b => b.innerHTML = dockIcons[b.dataset.dock]);
 
   state.name = await getSetting("name", "");

@@ -8,7 +8,6 @@ A console-style game launcher that runs as a web app on your phone. You don't in
 - Opens **iCube** (GameCube) from its tile through an iOS Shortcut. iCube has to be installed separately.
 - Adds **shortcut tiles** for anything else: Delta, cloud gaming, any app link or iOS Shortcut.
 - Runs **1990s PC (DOS) games** from a .zip, with on-screen arrows and keys, tap-to-click, controller support and automatic saves (DOSBox engine from js-dos).
-- Has a **Free games** shop with 60+ openly licensed fan-made Game Boy games from the gbdev database (Homebrew Hub). One tap downloads a game into the library.
 - Works offline once installed. Games, saves and covers stay on the device.
 
 ## Put it online (GitHub Pages)
@@ -43,7 +42,6 @@ Box art and screenshots are matched by name against the libretro-thumbnails cata
 | `db.js` | IndexedDB storage and the list of systems |
 | `art.js` | Generates the original cover artwork |
 | `boxart.js`, `thumbs/` | Matches games to box art and screenshots |
-| `freegames.json` | The free games catalogue (names and file names only; games download from the gbdev database) |
 | `play.html` | Hosts the emulator for one game |
 | `dos.html`, `dos/` | The PC (DOS) player and the DOSBox engine from js-dos `emulators` 8.5.3 (GPL-2.0, see `dos/LICENSE`) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and the home screen app |
