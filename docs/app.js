@@ -154,7 +154,7 @@ function coverHTML(item) {
   const sys = SYSTEMS[item.system] || {};
   if (item.kind === "add") {
     return `<div class="cover"><div><div class="plus">${I.plus}</div><div class="lbl">${esc(item.name)}</div>
-      <div class="sub">${item.appTab ? "Make a tile for each game. It opens MeloNX, Madeira or any app" : (item.system === "dos" ? "Import a PC (DOS) game as a .zip from the Files app" : "Pick .gb .gbc .gba .nds .nes .sfc or .zip files from the Files app")}</div></div></div>`;
+      <div class="sub">${item.appTab ? "Make a tile for each game. It opens MeloNX, Madeira or any app" : (item.system === "dos" ? "Import a PC (DOS) game as a .zip from the Files app" : item.system === "psx" ? "Pick a .chd or .pbp file, or a .zip with .bin and .cue" : "Pick your game files from the Files app")}</div></div></div>`;
   }
   const img = imagesFor(item);
   let imgs = "", cls = "";
@@ -556,7 +556,7 @@ function openAdd() {
     <h3>Add to your hub</h3>
     <p class="lead">Games you import stay on this phone. Only use games you own or free homebrew.</p>
     <div class="list">
-      ${row("import", I.folder, "Import game files", "Game Boy, GBC, GBA, DS, NES, SNES, or a PC (DOS) game in a .zip")}
+      ${row("import", I.folder, "Import game files", "Game Boy, GBA, DS, N64, PS1, NES, SNES, or a PC (DOS) game in a .zip")}
       ${row("free", I.gift, "Get free games", "Legal fan-made Game Boy games, one tap")}
       ${row("shortcut", I.link, "Add an app or website shortcut", "Delta, MeloNX, cloud gaming, any link or iOS Shortcut")}
     </div>`);
@@ -886,7 +886,19 @@ function openGuide(section) {
       <li><b>Pictures:</b> box art, title screens and screenshots appear automatically for most games, matched by name. If one is missing or wrong, open the game, tap <b>⋯</b>, then <b>Find a cover online</b> or <b>Choose cover from Photos</b>.</li>
       <li><b>Saves</b> happen automatically. The emulator's menu (top right while playing) also has <b>save states</b>.</li>
       <li><b>Controllers:</b> pair an Xbox, PlayStation or MFi controller in iPhone Settings, under Bluetooth. Hold <b>Select + Start</b> in a game to come back to the hub.</li>
-      <li><b>DS</b> games are heavier. Newer iPhones play most of them well.</li></ul></div></details>
+      <li><b>DS, N64 and PlayStation</b> games are heavier. Newer iPhones play most of them well.</li>
+      <li><b>PlayStation:</b> use a single <code>.chd</code> or <code>.pbp</code> file, or put the <code>.bin</code> and <code>.cue</code> files together in one <code>.zip</code>. No BIOS needed for most games.</li>
+      <li><b>Controller:</b> in the menus, the D-pad moves, A selects, B goes back, X opens options, Y opens the library, L/R switch tabs.</li></ul></div></details>
+    <details ${section === "big" ? "open" : ""} data-g="big"><summary>GameCube, PS2, PS3<span class="tag hard">LIMITED</span></summary><div class="body">
+      These consoles are far too heavy to run in a web app, so Game Hub can't play them.
+      <ul><li><b>GameCube:</b> only sideloaded apps (DolphiniOS, iCube) that need JIT, the same kind of setup as MeloNX.</li>
+      <li><b>PS2:</b> the iPhone options are slow, and most need JIT too.</li>
+      <li><b>PS3:</b> there is no PS3 emulator for iPhone.</li></ul></div></details>
+    <details ${section === "legal" ? "open" : ""} data-g="legal"><summary>Mario 64, Sunshine, GTA: the legal way<span class="tag mid">READ</span></summary><div class="body">
+      <ul><li><b>Super Mario 64:</b> copy your own cartridge with an N64 cartridge reader to get the file, then import it here. Downloading it from a website is piracy.</li>
+      <li><b>Super Mario Sunshine</b> (GameCube): you'd need your own disc copied with a modded Wii, and a GameCube emulator, which needs JIT on iPhone.</li>
+      <li>Nintendo's own way to play these today is on a Switch, with Nintendo Switch Online.</li>
+      <li><b>GTA San Andreas:</b> Rockstar sells it on the <b>App Store</b>. It runs natively on iPhone, with controller support. The Netflix version was removed in December 2025.</li></ul></div></details>
     <details ${section === "free" ? "open" : ""} data-g="free"><summary>Free games to try<span class="tag ok">LEGAL</span></summary><div class="body">
       Only play games you own, or games that are free. These are free and legal:
       <ul><li>Tap the <b>gift icon</b> at the bottom: the <b>Free games</b> shop has 60+ fan-made Game Boy games. Tap <b>Get</b> and they're in your library.</li>
@@ -1120,55 +1132,178 @@ carousel.addEventListener("scroll", () => { clearTimeout(pressTimer); pressTimer
 carousel.addEventListener("contextmenu", e => e.preventDefault());
 
 /* ------------------------------------------------------------------ keyboard + controller */
+// Everything can be driven with a controller (or arrow keys): the D-pad moves a focus ring
+// between buttons on whatever screen is open, A presses, B goes back.
+//   A = select · B = back · X = game options · Y = library · L/R = previous/next tab
+//   Start = settings · Select = free games · in a game, hold Select + Start to come back.
 function back() {
   if (closeSheet()) { sound("back"); return; }
   if (closeGame()) { sound("back"); return; }
   if (state.view !== "home") { sound("back"); setView("home"); }
 }
 
+const FOCUSABLE = "button, a[href], input, summary";
+let navEl = null;               // focused element; null on the home screen means the carousel
+let navSig = null;              // how to find the same button again after a screen re-renders
+let lastInput = "touch";
+
+function activeLayer() {
+  if (sheet.classList.contains("open")) return sheet;
+  if (gpage.classList.contains("open")) return gpage;
+  if (state.view === "library") return $("#library");
+  if (state.view === "free") return $("#freeView");
+  return null;
+}
+
+function visibleFocusables(root) {
+  return [...root.querySelectorAll(FOCUSABLE)].filter(el => {
+    if (el.disabled || el.closest(".tile") || el.closest(".hidden")) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+  });
+}
+
+function homeTargets() {
+  const els = [...visibleFocusables($("#home")), ...visibleFocusables($("#dock"))];
+  const tile = carousel.querySelector(".tile.focus");
+  if (tile) els.push(tile);     // the carousel itself is one target
+  return els;
+}
+
+function setNav(el) {
+  document.querySelectorAll(".pad-focus").forEach(x => x.classList.remove("pad-focus"));
+  navEl = el && el.classList.contains("tile") ? null : el;
+  navSig = null;
+  if (navEl) {
+    const key = ["slug", "id", "open", "gp", "act", "tab", "dock", "f"].find(k => navEl.dataset[k]);
+    if (key) navSig = `.${navEl.classList[0]}[data-${key}="${CSS.escape(navEl.dataset[key])}"]`;
+  }
+  document.body.classList.toggle("nav-away", !!navEl && !activeLayer());
+  if (navEl) {
+    navEl.classList.add("pad-focus");
+    navEl.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  }
+}
+
+function preferredIn(layer) {
+  const pick = sel => visibleFocusables(layer).find(el => el.matches(sel));
+  if (layer === gpage) return pick('[data-gp="play"]');
+  if (layer === sheet) return pick(".row, .btn-wide, input, .seg button, summary") || visibleFocusables(layer)[0];
+  if (layer.id === "freeView") return pick(".get");     // null until the list has loaded; retried next frame
+  if (layer.id === "library") return pick(".gitem") || visibleFocusables(layer)[0];
+  return visibleFocusables(layer)[0];
+}
+
+/** Move the focus to the nearest button in a direction. */
+function spatial(dir) {
+  const layer = activeLayer();
+  const items = layer ? visibleFocusables(layer) : homeTargets();
+  const from = navEl || (layer ? null : carousel.querySelector(".tile.focus"));
+  if (!from) { setNav(layer ? preferredIn(layer) : null); return; }
+  // Up from the carousel goes to the selected tab.
+  if (!layer && !navEl && dir === "up") { setNav($(".tab.on")); sound("tick"); return; }
+  const fr = from.getBoundingClientRect();
+  const fx = fr.left + fr.width / 2, fy = fr.top + fr.height / 2;
+  let best = null, bestScore = Infinity;
+  for (const el of items) {
+    if (el === from) continue;
+    const r = el.getBoundingClientRect();
+    const dx = r.left + r.width / 2 - fx, dy = r.top + r.height / 2 - fy;
+    const main = { left: -dx, right: dx, up: -dy, down: dy }[dir];
+    const side = dir === "left" || dir === "right" ? Math.abs(dy) : Math.abs(dx);
+    if (main <= 4) continue;
+    const score = main + side * 2.2;
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (best) { sound("tick"); setNav(best); }
+}
+
+function navMove(dir) {
+  lastInput = "pad";
+  // On the home screen, left/right with the carousel focused flips through games.
+  if (!activeLayer() && !navEl && (dir === "left" || dir === "right")) { move(dir === "left" ? -1 : 1); return; }
+  // Inside the tab bar, left/right switches tabs straight away.
+  if (navEl && navEl.classList.contains("tab") && (dir === "left" || dir === "right")) {
+    cycleTab(dir === "left" ? -1 : 1);
+    requestAnimationFrame(() => setNav($(".tab.on")));
+    return;
+  }
+  spatial(dir);
+}
+
+function navSelect() {
+  lastInput = "pad";
+  if (navEl && document.contains(navEl)) {
+    if (navEl.tagName === "INPUT") { navEl.focus(); return; }
+    navEl.click();
+    return;
+  }
+  if (!activeLayer()) openGame(state.items[state.focus]);
+}
+
+/** Keep the focus ring on the screen that's open (sheets, pages and views open and close). */
+function syncNav() {
+  if (lastInput !== "pad") return;
+  const layer = activeLayer();
+  if (layer) {
+    if (navEl && layer.contains(navEl) && document.contains(navEl)) return;
+    const again = navSig && layer.querySelector(navSig);       // same button after a re-render
+    const target = again || preferredIn(layer);
+    if (target) setNav(target);
+  }
+  else if (navEl && (!document.contains(navEl) || !($("#home").contains(navEl) || $("#dock").contains(navEl)))) setNav(null);
+}
+
+// Touching the screen hides the focus ring.
+document.addEventListener("pointerdown", () => { if (lastInput === "pad") { lastInput = "touch"; setNav(null); document.body.classList.remove("nav-away"); } }, true);
+
 document.addEventListener("keydown", e => {
   if (player.classList.contains("open")) return;
-  if (e.target.tagName === "INPUT") { if (e.key === "Escape") e.target.blur(); return; }
-  const k = e.key;
-  if (k === "ArrowRight") { move(1); e.preventDefault(); }
-  else if (k === "ArrowLeft") { move(-1); e.preventDefault(); }
-  else if (k === "Enter" || k === " ") { if (!sheet.classList.contains("open")) activate(pageItem || state.items[state.focus]); e.preventDefault(); }
-  else if (k === "Escape" || k === "Backspace") back();
-  else if (k === "]" || k === "e") cycleTab(1);
-  else if (k === "[" || k === "q") cycleTab(-1);
+  if (e.target.tagName === "INPUT") { if (e.key === "Escape" || e.key === "Enter") e.target.blur(); return; }
+  const dirs = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
+  if (dirs[e.key]) { e.preventDefault(); navMove(dirs[e.key]); }
+  else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navSelect(); }
+  else if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); lastInput = "pad"; back(); }
+  else if (e.key === "]" || e.key === "e") cycleTab(1);
+  else if (e.key === "[" || e.key === "q") cycleTab(-1);
+  requestAnimationFrame(syncNav);
 });
 
 let padRaf = 0;
 const pad = { prev: [], held: {}, next: {} };
 function padLoop() {
-  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
-  const p = pads[0];
+  const p = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
   if (p) {
     document.body.classList.add("has-pad");
     const now = performance.now();
     const btn = i => !!(p.buttons[i] && p.buttons[i].pressed);
-    const dirs = { left: btn(14) || p.axes[0] < -0.55, right: btn(15) || p.axes[0] > 0.55 };
+    const dirs = {
+      left: btn(14) || p.axes[0] < -0.55, right: btn(15) || p.axes[0] > 0.55,
+      up: btn(12) || p.axes[1] < -0.55, down: btn(13) || p.axes[1] > 0.55,
+    };
     for (const [dir, on] of Object.entries(dirs)) {
       if (on) {
-        if (!pad.held[dir]) { pad.held[dir] = true; pad.next[dir] = now + 380; if (!sheet.classList.contains("open")) move(dir === "left" ? -1 : 1); }
-        else if (now > pad.next[dir]) { pad.next[dir] = now + 140; if (!sheet.classList.contains("open")) move(dir === "left" ? -1 : 1); }
+        if (!pad.held[dir]) { pad.held[dir] = true; pad.next[dir] = now + 360; navMove(dir); }
+        else if (now > pad.next[dir]) { pad.next[dir] = now + 130; navMove(dir); }
       } else pad.held[dir] = false;
     }
     const pressed = i => btn(i) && !pad.prev[i];
-    if (pressed(0) && !sheet.classList.contains("open")) activate(pageItem || state.items[state.focus]);
-    if (pressed(1)) back();
-    if (pressed(2) && !sheet.classList.contains("open")) openGame(state.items[state.focus]);
-    if (pressed(3)) setView(state.view === "library" ? "home" : "library");
-    if (pressed(4)) cycleTab(-1);
-    if (pressed(5)) cycleTab(1);
-    if (pressed(9) && !sheet.classList.contains("open")) openSettings();
+    if (pressed(0)) navSelect();
+    if (pressed(1)) { lastInput = "pad"; back(); }
+    if (pressed(2)) { lastInput = "pad"; const it = pageItem || (!activeLayer() && state.items[state.focus]); if (it && it.kind !== "add") openOptions(it); }
+    if (pressed(3)) { lastInput = "pad"; closeSheet(); closeGame(); setView(state.view === "library" ? "home" : "library"); }
+    if (pressed(4) && !activeLayer()) cycleTab(-1);
+    if (pressed(5) && !activeLayer()) cycleTab(1);
+    if (pressed(8)) { lastInput = "pad"; closeSheet(); closeGame(); setView(state.view === "free" ? "home" : "free"); }
+    if (pressed(9)) { lastInput = "pad"; if (!sheet.classList.contains("open")) openSettings(); }
     pad.prev = p.buttons.map(b => b.pressed);
+    syncNav();
   }
   padRaf = requestAnimationFrame(padLoop);
 }
 function startPad() { if (!padRaf) padRaf = requestAnimationFrame(padLoop); }
 function stopPad() { cancelAnimationFrame(padRaf); padRaf = 0; }
-window.addEventListener("gamepadconnected", () => { toast("Controller connected"); startPad(); });
+window.addEventListener("gamepadconnected", () => { toast("Controller connected · D-pad to move, A to select, B to go back"); lastInput = "pad"; startPad(); });
 
 /* ------------------------------------------------------------------ boot */
 async function boot() {

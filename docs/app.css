@@ -139,6 +139,9 @@ svg { display: block; }
   pointer-events: none;
 }
 .has-pad .tile.focus::after { opacity: 1; }
+.nav-away .tile.focus::after { opacity: 0 !important; }
+.pad-focus { outline: 3px solid #fff !important; outline-offset: 3px; box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 45%, transparent) !important; position: relative; z-index: 1; }
+.sheet .row.pad-focus, .gp-facts .pad-focus { outline-offset: -3px; }
 @keyframes ring { 50% { border-color: color-mix(in srgb, var(--c) 70%, #fff); } }
 
 /* covers */
