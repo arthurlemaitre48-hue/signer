@@ -6,23 +6,32 @@
 <title>En jeu · Game Hub</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
-  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; color: #fff; }
-  #wrap { position: absolute; inset: env(safe-area-inset-top) 0 0 0; }
-  #game { width: 100%; height: 100%; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; color: #fff; }
+  /* The play area stays inside the safe area (Dynamic Island, rounded corners, home bar). */
+  #wrap {
+    position: absolute; inset: 0; box-sizing: border-box;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) max(6px, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  }
+  #game { position: relative; width: 100%; height: 100%; }
+  /* The picture is sized to the console's screen and placed by fitPicture(); controls float over it. */
+  #game .ejs_canvas { position: absolute !important; left: var(--cx, 0); top: var(--cy, 0); width: var(--cw, 100%) !important; height: var(--ch, 100%) !important; }
   #msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; font-size: 15px; color: rgba(255,255,255,.7); pointer-events: none; }
   #msg strong { color: #fff; font-size: 18px; }
   /* Theme EmulatorJS so it blends with the hub */
   #game .ejs_start_button { font-family: inherit !important; font-weight: 700 !important; letter-spacing: .02em; border-radius: 999px !important; padding: 14px 30px !important; box-shadow: 0 10px 40px -8px var(--hub-accent, #7c8bff) !important; }
   #game .ejs_menu_bar { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); background: rgba(10,12,18,.72) !important; border-radius: 18px 18px 0 0; }
   /* On-screen controls: bigger, glassy buttons */
+  #game .ejs_virtualGamepad_parent { opacity: .7; }
   #game .ejs_virtualGamepad_button {
     font-family: inherit !important; font-weight: 750 !important; color: #fff !important;
-    background: rgba(255,255,255,.13) !important; border: 1.5px solid rgba(255,255,255,.38) !important;
-    box-shadow: 0 6px 18px -6px rgba(0,0,0,.6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-    transition: transform .08s ease, background .08s ease !important;
+    background: rgba(255,255,255,.1) !important; border: 1.5px solid rgba(255,255,255,.42) !important;
+    text-shadow: 0 1px 4px rgba(0,0,0,.6);
+    transition: transform .06s ease, background .06s ease !important;
   }
   #game .ejs_virtualGamepad_button_down { background: color-mix(in srgb, var(--hub-accent, #7c8bff) 70%, transparent) !important; transform: scale(.92); }
   #game .ejs_dpad_main { opacity: .85 !important; }
+  /* fewer buttons over the game: no fast/slow-motion buttons */
+  #game .b_speed_fast, #game .b_speed_slow, #game .b_speed_rewind { display: none !important; }
   /* N64: room for a big analog stick and a full right-hand cluster */
   body.sys-n64 #game .ejs_virtualGamepad_left { width: 190px; height: 190px; left: 6px; bottom: 34px; }
   body.sys-n64 #game .ejs_virtualGamepad_right { width: 210px; height: 210px; right: 6px; bottom: 30px; }
@@ -45,11 +54,7 @@
   body.pad-mode #game .ejs_virtualGamepad_parent,
   body.pad-mode #game .ejs_virtualGamepad_open,
   body.pad-mode #game .ejs_menu_bar { display: none !important; }
-  /* Portrait: the emulator draws the picture at the top of its area, so the area itself is
-     sized to the picture and centred on screen (--ar = height / width of the console's screen). */
-  @media (orientation: portrait) {
-    body.pad-mode #wrap { top: 50%; bottom: auto; height: min(calc(100vw * var(--ar, .75)), 100vh); transform: translateY(-50%); }
-  }
+
 </style>
 </head>
 <body>
@@ -85,6 +90,34 @@ const LAYOUTS = {
   ],
 };
 
+/* ---------- picture placement ----------
+   The emulator draws the game at the top-left of its canvas, so the canvas is sized to the console's
+   screen shape (--ar = height / width) and placed: as big as possible, centred in landscape and with a
+   controller, a little above centre in portrait so the touch controls float over the empty space. */
+let AR = 0.75;
+function fitPicture() {
+  const g = document.getElementById("game");
+  const W = g.clientWidth, H = g.clientHeight;
+  if (!W || !H) return;
+  let w = W, h = W * AR;
+  if (h > H) { h = H; w = H / AR; }
+  const portrait = H > W;
+  const x = (W - w) / 2;
+  const y = portrait && !padMode ? Math.max(0, Math.min((H - h) * 0.28, H - h)) : (H - h) / 2;
+  g.style.setProperty("--cw", Math.round(w) + "px");
+  g.style.setProperty("--ch", Math.round(h) + "px");
+  g.style.setProperty("--cx", Math.round(x) + "px");
+  g.style.setProperty("--cy", Math.round(y) + "px");
+}
+let fitQueued = false;
+function refit() {
+  if (fitQueued) return;
+  fitQueued = true;
+  requestAnimationFrame(() => { fitQueued = false; fitPicture(); window.dispatchEvent(new Event("resize")); });
+}
+window.addEventListener("orientationchange", () => setTimeout(refit, 250));
+new ResizeObserver(() => fitPicture()).observe(document.getElementById("wrap"));
+
 /* ---------- controller mode: on-screen controls disappear while a controller is used ---------- */
 let padMode = false;
 function setPadMode(on, force) {
@@ -92,8 +125,7 @@ function setPadMode(on, force) {
   padMode = on;
   document.body.classList.toggle("pad-mode", on);
   tellParent("padmode", { on });
-  // Let the emulator pick up its new size.
-  requestAnimationFrame(() => { window.dispatchEvent(new Event("resize")); try { window.EJS_emulator && window.EJS_emulator.handleResize(); } catch {} });
+  refit();
 }
 // Touching the screen brings the on-screen controls back.
 document.addEventListener("touchstart", () => setPadMode(false), { capture: true, passive: true });
@@ -126,11 +158,11 @@ async function boot() {
   window.EJS_forceLegacyCores = ["gb", "gba", "nes", "snes"].includes(sys.core);
   // The disc button only matters for multi-disc PlayStation games.
   window.EJS_Buttons = { netplay: false, cacheManager: false, screenRecord: false, exitEmulation: false, diskButton: sys.core === "psx" };
-  window.EJS_defaultOptions = { "save-save-interval": "30" };
-  window.EJS_onGameStart = () => { tellParent("started"); if (padMode) setPadMode(true, true); };
+  window.EJS_defaultOptions = { "save-save-interval": "60" };   // fewer save pauses while playing
+  window.EJS_onGameStart = () => { tellParent("started"); refit(); if (padMode) setPadMode(true, true); };
   document.body.classList.add("sys-" + sys.core);
-  const AR = { gb: 0.9, gba: 2 / 3, nds: 1.5, nes: 0.75, snes: 0.75, n64: 0.75, psx: 0.75 };
-  document.documentElement.style.setProperty("--ar", AR[sys.core] || 0.75);
+  AR = { gb: 0.9, gba: 2 / 3, nds: 1.5, nes: 0.75, snes: 0.75, n64: 0.75, psx: 0.75 }[sys.core] || 0.75;
+  fitPicture();
   if (LAYOUTS[sys.core]) window.EJS_VirtualGamepadSettings = LAYOUTS[sys.core];
 
   const s = document.createElement("script");

@@ -194,6 +194,7 @@ function renderCarousel(keepId) {
   let idx = keepId ? state.items.findIndex(x => x.id === keepId) : 0;
   if (idx < 0) idx = 0;
   state.focus = -1;
+  tileMetrics = null;
   requestAnimationFrame(() => {
     scrollToIndex(idx, false);
     layoutTiles();
@@ -264,16 +265,22 @@ function hostOf(url) {
 
 function gapPx() { return parseFloat(getComputedStyle(carousel).columnGap) || 18; }
 
-let layoutRaf = 0;
+let layoutRaf = 0, tileMetrics = null;
+function measureTiles() {
+  const tiles = carousel.children;
+  if (!tiles.length) { tileMetrics = null; return; }
+  tileMetrics = { centers: [...tiles].map(t => t.offsetLeft + t.offsetWidth / 2), step: tiles[0].offsetWidth + gapPx(), half: carousel.clientWidth / 2 };
+}
 function layoutTiles() {
   const tiles = carousel.children;
   if (!tiles.length) return;
-  const center = carousel.scrollLeft + carousel.clientWidth / 2;
-  const step = tiles[0].offsetWidth + gapPx();
+  if (!tileMetrics || tileMetrics.centers.length !== tiles.length) measureTiles();
+  const center = carousel.scrollLeft + tileMetrics.half;
+  const step = tileMetrics.step;
   let best = 0, bestD = Infinity;
   for (let i = 0; i < tiles.length; i++) {
     const t = tiles[i];
-    const d = (t.offsetLeft + t.offsetWidth / 2 - center) / step;
+    const d = (tileMetrics.centers[i] - center) / step;
     const ad = Math.abs(d);
     t.style.setProperty("--s", (1 - Math.min(ad, 1) * 0.12).toFixed(3));
     t.style.setProperty("--o", (1 - Math.min(ad, 1.6) * 0.38).toFixed(3));
@@ -295,9 +302,10 @@ function fitTiles() {
   if (tile === lastTile) return;
   lastTile = tile;
   $("#home").style.setProperty("--tile", tile + "px");
+  tileMetrics = null;
   requestAnimationFrame(() => { scrollToIndex(state.focus, false); layoutTiles(); });
 }
-window.addEventListener("resize", () => { fitTiles(); scrollToIndex(state.focus, false); layoutTiles(); });
+window.addEventListener("resize", () => { tileMetrics = null; fitTiles(); scrollToIndex(state.focus, false); layoutTiles(); });
 
 function scrollToIndex(i, smooth = true) {
   const t = carousel.children[i];
@@ -338,9 +346,7 @@ function tick() {
   const d = new Date();
   $("#time").textContent = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
   $("#date").textContent = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-  const h = d.getHours();
-  const part = h < 5 ? "Petite session de nuit" : h < 18 ? "Bonjour" : "Bonsoir";
-  $("#greeting").innerHTML = state.name ? `${part}, <b>${esc(state.name)}</b>` : part;
+
 }
 
 /* ------------------------------------------------------------------ actions */
@@ -485,6 +491,7 @@ async function play(game) {
   player.classList.add("open");
   $("#homePill").innerHTML = `${I.back}<span>Accueil</span>`;
   player.classList.remove("pad");
+  document.body.classList.add("playing");
   frame.src = (game.system === "dos" ? "dos.html" : "play.html") + "?id=" + encodeURIComponent(game.id);
   stopPad();
 }
@@ -496,6 +503,7 @@ async function closePlayer() {
   // Wait for the save to finish (PC games save asynchronously), but never more than 4 seconds.
   await Promise.race([Promise.all([saving, new Promise(r => setTimeout(r, 700))]), new Promise(r => setTimeout(r, 4000))]);
   frame.src = "about:blank";
+  document.body.classList.remove("playing");
   player.classList.remove("open");
   sound("back");
   refresh();
@@ -1003,9 +1011,7 @@ async function openSettings() {
   const n = state.games.length;
   openSheet(`<h3>Réglages</h3><p class="lead">${n} élément${n > 1 ? "s" : ""} dans ton hub${usage ? " · " + usage : ""}</p>
     <div class="list">
-      ${row("name", I.user, "Ton prénom", state.name || "Affiché dans le message d'accueil")}
-      ${row("wall", I.image, "Changer le fond d'écran", "Choisis une photo pour le fond de l'accueil")}
-      ${hasWall ? row("unwall", I.swap, "Remettre le fond d'origine", "Revenir à l'image Emulation") : ""}
+      ${row("wall", I.image, "Fond d'écran", hasWall ? "Ta photo" : "Image d'origine · touche pour changer")}
       <button class="row" data-act="sounds"><span class="ic">${I.sound}</span><span class="tx">Sons du menu</span><span class="toggle ${state.sounds ? "on" : ""}"></span></button>
       ${row("persist", I.shield, persisted ? "Stockage protégé" : "Protéger mes jeux", persisted ? "Le navigateur ne videra pas ta bibliothèque" : "Demande au navigateur de ne pas vider ta bibliothèque")}
       ${state.hidden.length ? row("unhide", I.eye, "Afficher les tuiles masquées", `${state.hidden.length} masquée${state.hidden.length > 1 ? "s" : ""}`) : ""}
@@ -1015,9 +1021,7 @@ async function openSettings() {
     <div class="list">${row("wipe", I.trash, "Tout supprimer", "Retire tous les jeux, jaquettes et raccourcis", "danger")}</div>
     <p class="lead" style="text-align:center;margin-top:6px">Game Hub · émulation par EmulatorJS (GPL-3.0) et js-dos (GPL-2.0) · jaquettes : libretro-thumbnails</p>`);
   const on = (act, fn) => { const b = sheet.querySelector(`[data-act="${act}"]`); if (b) b.onclick = fn; };
-  on("name", () => formSheet("Ton prénom", "Prénom", state.name, async v => { state.name = v; await setSetting("name", v); tick(); }));
-  on("wall", () => { closeSheet(); $("#wallpaperPicker").click(); });
-  on("unwall", async () => { await db.del("covers", "__wallpaper"); heroKey = null; closeSheet(); toast("Fond d'écran retiré"); refresh(); });
+  on("wall", openWallpaper);
   on("sounds", async () => { state.sounds = !state.sounds; await setSetting("sounds", state.sounds); sheet.querySelector('[data-act="sounds"] .toggle').classList.toggle("on", state.sounds); sound("tab"); });
   on("persist", async () => { const ok = navigator.storage?.persist ? await navigator.storage.persist() : false; toast(ok ? "Stockage protégé" : "Ajoute d'abord Game Hub à ton écran d'accueil"); closeSheet(); });
   on("unhide", async () => { state.hidden = []; await setSetting("hidden", []); closeSheet(); refresh(); });
@@ -1042,6 +1046,20 @@ async function openSettings() {
   });
 }
 
+/** Background photo: pick one from Photos, or go back to the original image. */
+function openWallpaper() {
+  sound("select");
+  const hasWall = state.covers.has("__wallpaper");
+  openSheet(`<h3>Fond d'écran</h3><p class="lead">L'image affichée en grand sur l'accueil quand un jeu n'a pas de capture.</p>
+    <div class="list">
+      ${row("pick", I.image, "Choisir une photo", "Dans ta photothèque")}
+      ${hasWall ? row("reset", I.swap, "Remettre l'image d'origine", "L'illustration Emulation") : ""}
+    </div>`);
+  sheet.querySelector('[data-act="pick"]').onclick = () => { closeSheet(); $("#wallpaperPicker").click(); };
+  const r = sheet.querySelector('[data-act="reset"]');
+  if (r) r.onclick = async () => { await db.del("covers", "__wallpaper"); heroKey = null; closeSheet(); toast("Image d'origine remise"); refresh(); };
+}
+
 /* ------------------------------------------------------------------ views + dock */
 function setView(v) {
   state.view = v;
@@ -1060,6 +1078,7 @@ $("#dock").addEventListener("click", e => {
 });
 $("#btnLibrary").addEventListener("click", () => { setView("library"); setTimeout(() => $("#searchInput").focus(), 300); });
 $("#btnSettings").addEventListener("click", openSettings);
+$("#btnWallpaper").addEventListener("click", openWallpaper);
 $("#btnAddTop").addEventListener("click", openAdd);
 $("#btnGuideTop").addEventListener("click", () => openGuide());
 $("#searchInput").addEventListener("input", renderLibrary);
@@ -1262,6 +1281,7 @@ window.addEventListener("gamepadconnected", () => { toast("Manette connectée ·
 /* ------------------------------------------------------------------ boot */
 async function boot() {
   $("#btnLibrary").innerHTML = I.search;
+  $("#btnWallpaper").innerHTML = I.image;
   $("#btnAddTop").innerHTML = I.plus;
   $("#btnGuideTop").innerHTML = I.book;
   $("#btnSettings").innerHTML = I.gear;
