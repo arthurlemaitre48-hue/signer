@@ -105,10 +105,12 @@ function sound(kind) {
 
 /* ------------------------------------------------------------------ state */
 const BUILTINS = [
-  { id: "builtin-switch", kind: "guide", builtin: true, system: "switch", name: "Set up Switch", guide: "switch", blurb: "How to play Switch games on iPhone" },
+  { id: "builtin-melonx", kind: "app", builtin: true, system: "switch", name: "MeloNX", url: "melonx://", guide: "switch", site: "https://melonx.org", blurb: "Opens the MeloNX app · Switch games" },
+  { id: "builtin-switch", kind: "guide", builtin: true, system: "switch", name: "Set up Switch", guide: "switch", blurb: "How to install MeloNX on iPhone" },
+  { id: "builtin-madeira", kind: "app", builtin: true, system: "pc", name: "Madeira", url: "madeira://", guide: "madeira", site: "https://github.com/willfaust/Madeira", blurb: "Opens the Madeira app · Windows games" },
   { id: "builtin-xcloud", kind: "link", builtin: true, system: "pc", name: "Xbox Cloud Gaming", url: "https://www.xbox.com/play", blurb: "Stream PC & Xbox games · xbox.com/play" },
   { id: "builtin-gfn", kind: "link", builtin: true, system: "pc", name: "GeForce NOW", url: "https://play.geforcenow.com", blurb: "Stream your Steam & Epic games" },
-  { id: "builtin-pcguide", kind: "guide", builtin: true, system: "pc", name: "PC games guide", guide: "pc", blurb: "What works on iPhone, and what doesn't" },
+  { id: "builtin-pcguide", kind: "guide", builtin: true, system: "pc", name: "PC games guide", guide: "pc", blurb: "Madeira, streaming, and what to expect" },
 ];
 
 const state = {
@@ -154,7 +156,7 @@ function coverHTML(item) {
   const sys = SYSTEMS[item.system] || {};
   if (item.kind === "add") {
     return `<div class="cover"><div><div class="plus">${I.plus}</div><div class="lbl">${esc(item.name)}</div>
-      <div class="sub">${item.appTab ? "Open an app, a website or an iOS Shortcut from here" : "Pick .gb .gbc .gba .nds .nes .sfc or .zip files from the Files app"}</div></div></div>`;
+      <div class="sub">${item.appTab ? "Make a tile for each game. It opens MeloNX, Madeira or any app" : "Pick .gb .gbc .gba .nds .nes .sfc or .zip files from the Files app"}</div></div></div>`;
   }
   const { g1, g2 } = colorsFor(item);
   const custom = state.covers.get(item.id);
@@ -250,6 +252,7 @@ function setFocus(i, force) {
   let meta, label, icon = I.play;
   if (it.kind === "rom") { meta = ago(it.lastPlayed); label = "Play"; }
   else if (it.kind === "link") { meta = it.blurb || hostOf(it.url); label = "Open"; icon = I.share; }
+  else if (it.kind === "app") { meta = it.blurb; label = "Open app"; icon = I.play; }
   else if (it.kind === "guide") { meta = it.blurb; label = "Read"; icon = I.book; }
   else { meta = it.appTab ? "Launch other apps from your hub" : "Your games stay on this phone"; label = it.appTab ? "Add shortcut" : "Add games"; icon = I.plus; }
   const pill = it.kind === "add" ? "NEW" : it.kind === "guide" ? "GUIDE" : (sys?.short || "");
@@ -353,6 +356,7 @@ function activate(it) {
   if (!it) return;
   if (it.kind === "rom") return play(it);
   if (it.kind === "link") return openLink(it);
+  if (it.kind === "app") return openApp(it);
   if (it.kind === "guide") return openGuide(it.guide);
   if (it.kind === "add") return it.appTab ? openShortcutForm(it.system) : openAdd();
 }
@@ -394,6 +398,31 @@ window.addEventListener("message", e => {
   if (e.origin !== location.origin || !e.data) return;
   if (e.data.type === "gamehub:home") closePlayer();
 });
+
+/** Opens a native app by its URL scheme. If iOS doesn't switch apps, offer the install guide. */
+function openApp(it) {
+  sound("select");
+  let left = false;
+  const onHide = () => { if (document.hidden) left = true; };
+  document.addEventListener("visibilitychange", onHide);
+  window.addEventListener("pagehide", onHide);
+  location.href = it.url;
+  setTimeout(() => {
+    document.removeEventListener("visibilitychange", onHide);
+    window.removeEventListener("pagehide", onHide);
+    if (left) return;
+    openSheet(`<h3>Open ${esc(it.name)}?</h3>
+      <p class="lead">If nothing happened, ${esc(it.name)} isn't installed on this iPhone yet. It isn't on the App Store, so it has to be sideloaded and needs JIT.</p>
+      <div class="list">
+        ${row("guide", I.book, "How to install " + esc(it.name), "Step by step")}
+        ${row("site", I.link, "Official download page", esc(it.site.replace(/^https:\/\//, "")))}
+        ${row("again", I.play, "Try again", "Opens " + esc(it.url))}
+      </div>`);
+    sheet.querySelector('[data-act="guide"]').onclick = () => openGuide(it.guide);
+    sheet.querySelector('[data-act="site"]').onclick = () => { window.open(it.site, "_blank", "noopener"); closeSheet(); };
+    sheet.querySelector('[data-act="again"]').onclick = () => { closeSheet(); location.href = it.url; };
+  }, 1600);
+}
 
 function openLink(it) {
   sound("select");
@@ -478,7 +507,7 @@ function openShortcutForm(defaultSystem, existing) {
   }
   const hints = {
     web: ["Website address", "https://www.xbox.com/play"],
-    app: ["App link", "delta://… (copy a game link from Delta’s share menu)"],
+    app: ["App link", "melonx://  ·  madeira://  ·  or a Delta game link"],
     shortcut: ["Shortcut name", "e.g. MeloNX (made in the Shortcuts app)"],
   };
   openSheet(`
@@ -487,11 +516,26 @@ function openShortcutForm(defaultSystem, existing) {
     <div class="field"><label>Name</label><input id="fName" placeholder="Zelda: Tears (MeloNX)" value="${esc(existing?.name || "")}"></div>
     <div class="field"><label>Opens</label></div>
     ${segHTML("type", [["web", "Website"], ["app", "App link"], ["shortcut", "iOS Shortcut"]], type)}
+    <div class="field"><label>Quick pick</label></div>
+    <div class="seg" id="quick">
+      <button type="button" data-q="MeloNX|melonx://|switch">MeloNX</button>
+      <button type="button" data-q="Madeira|madeira://|pc">Madeira</button>
+      <button type="button" data-q="Xbox Cloud|https://www.xbox.com/play|pc">Xbox Cloud</button>
+    </div>
     <div class="field"><label id="fValLbl">${hints[type][0]}</label><input id="fVal" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(hints[type][1])}" value="${esc(value)}"></div>
     <div class="field"><label>Show it under</label></div>
     ${segHTML("system", sysOptions, existing?.system || defaultSystem || "switch")}
     <button class="btn-wide" id="fSave">${existing ? "Save" : "Add to hub"}</button>`);
   wireSegs(sheet);
+  $("#quick").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const [, url, sysId] = b.dataset.q.split("|");
+    const typeBtn = sheet.querySelector(`.seg[data-seg="type"] button[data-v="${url.startsWith("http") ? "web" : "app"}"]`);
+    typeBtn.click();
+    $("#fVal").value = url;
+    sheet.querySelector(`.seg[data-seg="system"] button[data-v="${sysId}"]`).click();
+    if (!$("#fName").value.trim()) { $("#fName").placeholder = "Game name, e.g. Zelda"; $("#fName").focus(); }
+  });
   sheet.querySelector('.seg[data-seg="type"]').addEventListener("change", e => {
     $("#fValLbl").textContent = hints[e.detail][0];
     $("#fVal").placeholder = hints[e.detail][1];
@@ -734,25 +778,35 @@ function openGuide(section) {
       Apps like <b>Delta</b> (free on the App Store, covers GB/GBC/GBA/NES/SNES/N64/DS) or <b>Manic EMU</b> (adds 3DS and PSP) can live in your hub too:
       <ol><li>In Delta, share a game and copy its link.</li><li>In Game Hub, tap <b>+</b>, then <b>Add an app or website shortcut</b>, then <b>App link</b>, and paste it.</li></ol>
       For any other app, make a Shortcut in the Shortcuts app with the <b>Open App</b> action, then add it here as an <b>iOS Shortcut</b> tile.</div></details>
-    <details ${section === "switch" ? "open" : ""} data-g="switch"><summary>Nintendo Switch<span class="tag hard">ADVANCED</span></summary><div class="body">
-      No browser can run Switch games. On iPhone the only real option is <b>MeloNX</b>, a free emulator that has to be sideloaded and needs <b>JIT</b> to run.
-      <ul><li><b>Phone:</b> newer models with 8 GB RAM or more run it best (iPhone 15 Pro and newer).</li>
-      <li><b>Computer, once:</b> to make a pairing file (iDevicePair, Jitterbug or iLoader).</li>
-      <li><b>Apps:</b> SideStore (signs apps with your own free Apple ID), StikDebug (turns on JIT), LocalDevVPN.</li>
-      <li><b>Your files:</b> keys and firmware dumped from your own Switch, plus your own game dumps (.nsp/.xci).</li>
-      <li>On iOS 26 with an A15 chip or newer, assign the <code>universal.js</code> script to MeloNX in StikDebug.</li>
-      <li>Apps signed with ESign/KSign enterprise certificates <b>cannot get JIT</b>, so MeloNX won't run that way.</li>
-      <li>iOS updates have broken JIT before (26.4, early 27 betas). Check the MeloNX and StikDebug release notes before updating.</li></ul>
-      <b>Launch it from the hub:</b> in the Shortcuts app, make a Shortcut called <code>MeloNX</code> that opens MeloNX (or use an AutoJIT shortcut). Then tap <b>+</b>, then <b>Add an app or website shortcut</b>, then <b>iOS Shortcut</b>, type <code>MeloNX</code>, and pick <b>Switch</b>.</div></details>
-    <details ${section === "pc" ? "open" : ""} data-g="pc"><summary>PC games<span class="tag mid">STREAMING</span></summary><div class="body">
-      iPhones can't run Windows games locally in any practical way. GameHub's PC mode only exists on Android; on iPhone it's just a controller app. What works:
-      <ul><li><b>Xbox Cloud Gaming</b> (with Game Pass Ultimate) and <b>GeForce NOW</b> (has a free tier) run in Safari. Tiles for both are in the PC tab. Open each once in Safari and use <b>Add to Home Screen</b> for full screen.</li>
+    <details ${section === "switch" ? "open" : ""} data-g="switch"><summary>Nintendo Switch (MeloNX)<span class="tag hard">ADVANCED</span></summary><div class="body">
+      No browser can run Switch games, so the <b>MeloNX</b> tile in the Switch tab opens the MeloNX app. MeloNX is free, but it isn't on the App Store: you sideload it, and it needs <b>JIT</b> to run.
+      <ol><li><b>Get MeloNX</b> from its official site, <a href="https://melonx.org" target="_blank" rel="noopener">melonx.org</a>.</li>
+      <li><b>Sideload it</b> with your own free Apple ID using SideStore, AltStore or Sideloadly. A computer is needed once.</li>
+      <li><b>Turn on the Increased Memory Limit</b> entitlement. MeloNX requires it on every device.</li>
+      <li><b>Turn on JIT</b> with StikDebug (plus LocalDevVPN). On iOS 26 with an A15 chip or newer, assign the <code>universal.js</code> script to MeloNX in StikDebug.</li>
+      <li><b>Add your files</b> in MeloNX: keys and firmware dumped from your own Switch, and your own game dumps (.nsp/.xci).</li></ol>
+      <ul><li>Best on newer iPhones with 8 GB RAM or more (iPhone 15 Pro and newer).</li>
+      <li>Apps signed with ESign/KSign enterprise certificates <b>can't get JIT</b>, so MeloNX won't run that way.</li>
+      <li>iOS updates have broken JIT before. Check MeloNX and StikDebug news before updating iOS.</li>
+      <li><b>A tile per game:</b> tap <b>+</b>, then <b>Add an app or website shortcut</b>, tap the <b>MeloNX</b> quick pick, type the game's name, and set a cover. The tile opens MeloNX, and you pick the game there.</li></ul></div></details>
+    <details ${section === "madeira" ? "open" : ""} data-g="madeira"><summary>PC games on iPhone (Madeira)<span class="tag hard">ADVANCED</span></summary><div class="body">
+      <b>Madeira</b> runs real Windows PC games on the iPhone itself, with no jailbreak. The <b>Madeira</b> tile in the PC tab opens it. It's an early research project, so some games run well and others don't run at all.
+      <ol><li><b>Check your phone:</b> it needs <b>iOS 26 or later</b>, and it's developed on recent Pro iPhones.</li>
+      <li><b>Get Madeira</b> only from its official page, <a href="https://github.com/willfaust/Madeira/releases" target="_blank" rel="noopener">github.com/willfaust/Madeira</a>. It isn't on the App Store.</li>
+      <li><b>Sideload it</b> with your free Apple ID (SideStore, AltStore, Sideloadly or Plume). With a free account the app has to be refreshed every 7 days.</li>
+      <li><b>Turn on JIT</b> with StikDebug or Madeira's built-in helper. In the app, JIT and Memory+ should both show green.</li>
+      <li><b>Add games:</b> sign in to Steam (or GOG, EA, itch.io, Epic) inside Madeira. For a game you already have, copy its whole folder into <b>Madeira › wine › drive_c</b> with the Files app, then tap <b>+</b> in Madeira and pick its <code>.exe</code>.</li></ol>
+      Same rule as MeloNX: enterprise-certificate signers (ESign/KSign) can't give it JIT.</div></details>
+    <details ${section === "pc" ? "open" : ""} data-g="pc"><summary>PC games: all options<span class="tag mid">CHOOSE</span></summary><div class="body">
+      <ul><li><b>Madeira</b> runs Windows games on the phone itself. It's the most powerful option, and the hardest to set up (see above).</li>
+      <li><b>Xbox Cloud Gaming</b> (with Game Pass Ultimate) and <b>GeForce NOW</b> (free tier available) stream big games over the internet and run in Safari. Tiles for both are in the PC tab. For full screen, open each once in Safari and use <b>Add to Home Screen</b>.</li>
       <li><b>Steam Link</b> (App Store) streams games from your own PC over Wi-Fi.</li>
-      <li>Lots of classic PC games have official iPhone versions on the App Store.</li></ul></div></details>
+      <li>GameHub's PC mode only exists on Android. On iPhone, GameHub is just a controller app.</li></ul></div></details>
     <details ${section === "safety" ? "open" : ""} data-g="safety"><summary>Stay safe<span class="tag mid">READ</span></summary><div class="body">
       <ul><li>Skip TikTok "free emulator" sites that ask you to install a profile, "verify", or download an IPA from a random domain.</li>
       <li>Some sites offer an IPA called "Delta" that is actually a Roblox script executor, not the Delta emulator. Get the real Delta from the App Store.</li>
-      <li>Leaked enterprise certificates get revoked all the time and let strangers sign code for your phone. You don't need them for any of this.</li></ul></div></details>
+      <li>Leaked enterprise certificates get revoked all the time and let strangers sign code for your phone. You don't need them for any of this.</li>
+      <li>Download MeloNX and Madeira only from their official pages. Mirror and "IPA library" sites can bundle modified apps.</li></ul></div></details>
   </div>`);
   const target = section && sheet.querySelector(`[data-g="${section}"]`);
   if (target) setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "start" }), 400);

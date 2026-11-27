@@ -4,7 +4,8 @@ A console-style game launcher that runs as a web app on your phone. You don't in
 
 - Plays **Game Boy, Game Boy Color, GBA, DS, NES and SNES** games right in Safari (EmulatorJS, bundled here).
 - Has a carousel home screen with system tabs, a Steam-style library, automatic box art (or generated artwork for each game), menu sounds and controller navigation.
-- Adds **shortcut tiles** for anything that can't run in a browser: Switch emulators (MeloNX), Delta, cloud gaming, any app link or iOS Shortcut.
+- Opens **MeloNX** (Switch) and **Madeira** (Windows PC games) straight from their tiles, using their `melonx://` and `madeira://` app links. Both apps have to be sideloaded separately and need JIT.
+- Adds **shortcut tiles** for anything else: Delta, cloud gaming, any app link or iOS Shortcut.
 - Works offline once installed. Games, saves and covers stay on the device.
 
 ## Put it online (GitHub Pages)
