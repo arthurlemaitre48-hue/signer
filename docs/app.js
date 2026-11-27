@@ -363,7 +363,7 @@ function activate(it) {
   if (it.kind === "link") return openLink(it);
   if (it.kind === "app") return openApp(it);
   if (it.kind === "ext") { it.lastPlayed = Date.now(); it.plays = (it.plays || 0) + 1; db.put("games", it); return openApp(EXT_LAUNCH[it.system]); }
-  if (it.kind === "add") return it.system === "gc" ? $("#filePicker").click() : it.appTab ? openShortcutForm(it.system) : openAdd();
+  if (it.kind === "add") return it.system === "gc" ? pickGameCube() : it.appTab ? openShortcutForm(it.system) : openAdd();
 }
 
 /* ------------------------------------------------------------------ hero artwork */
@@ -605,9 +605,11 @@ function openAdd() {
     <p class="lead">Les jeux que tu importes restent sur ce téléphone. Utilise seulement des jeux que tu possèdes, ou des jeux gratuits.</p>
     <div class="list">
       ${row("import", I.folder, "Importer des fichiers de jeux", "Game Boy, GBA, DS, N64, PS1, NES, SNES, ou un jeu PC (DOS) en .zip")}
+      ${row("gc", I.folder, "Ajouter des jeux GameCube", "Tes fichiers .iso, .rvz… Ils s'ouvriront dans iCube")}
       ${row("shortcut", I.link, "Ajouter un raccourci (app ou site)", "iCube, cloud gaming, un lien ou un raccourci iOS")}
     </div>`);
-  sheet.querySelector('[data-act="import"]').onclick = () => { closeSheet(); $("#filePicker").click(); };
+  sheet.querySelector('[data-act="import"]').onclick = () => { closeSheet(); state.forceGC = 0; $("#filePicker").click(); };
+  sheet.querySelector('[data-act="gc"]').onclick = () => { closeSheet(); pickGameCube(); };
   sheet.querySelector('[data-act="shortcut"]').onclick = () => openShortcutForm(TABS.find(t => t.id === state.tab)?.systems?.[0] || "gc");
 }
 
@@ -737,10 +739,14 @@ function openOptions(it) {
   on("art", async () => { closeSheet(); await db.del("covers", it.id); await lookUpArt(it, true); });
   on("plain", async () => { await db.del("covers", it.id); it.art = null; it.artV = ART_VERSION; it.noArt = true; await db.put("games", it); closeSheet(); afterEdit(it); });
   on("system", () => {
-    const opts = Object.entries(SYSTEMS).filter(([, s]) => !s.app && !s.dos);
+    const opts = Object.entries(SYSTEMS).filter(([id, s]) => (!s.app && !s.dos) || id === "gc");
     openSheet(`<h3>Changer de console</h3><p class="lead">Choisis la console de ce jeu.</p>${segHTML("sys", opts.map(([id, s]) => [id, s.label]), it.system)}<button class="btn-wide" id="sysSave">Enregistrer</button>`);
     wireSegs(sheet);
-    $("#sysSave").onclick = async () => { it.system = segVal(sheet, "sys"); it.art = null; it.artV = 0; it.noArt = false; await db.put("games", it); closeSheet(); await lookUpArt(it); };
+    $("#sysSave").onclick = async () => {
+      it.system = segVal(sheet, "sys"); it.art = null; it.artV = 0; it.noArt = false;
+      if (it.system === "gc") { it.kind = "ext"; await db.del("roms", it.id); }   // GameCube games run in iCube
+      await db.put("games", it); closeSheet(); await lookUpArt(it);
+    };
   });
   on("delete", async () => {
     if (!confirm(`Retirer « ${it.name} » ?`)) return;
@@ -782,13 +788,14 @@ async function downscale(file, max) {
 /* ------------------------------------------------------------------ import */
 $("#filePicker").addEventListener("change", async e => {
   const files = [...e.target.files]; e.target.value = "";
-  if (!files.length) return;
+  if (!files.length) { state.forceGC = 0; return; }
   let added = 0, last = null;
   for (const f of files) {
     const rec = await importFile(f);
     if (rec) { added++; last = rec; }
   }
   if (!added) return;
+  state.forceGC = 0;
   toast(state.addedExternal ? "Ajouté ! Mets aussi tes jeux GameCube dans iCube pour y jouer" : added === 1 ? `${last.name} ajouté` : `${added} jeux ajoutés`);
   state.addedExternal = false;
   const tab = TABS.find(t => t.systems && t.systems.includes(last.system));
@@ -800,10 +807,17 @@ $("#filePicker").addEventListener("change", async e => {
 async function importFile(f) {
   const ext = (f.name.split(".").pop() || "").toLowerCase();
   // GameCube discs (~1.4 GB) are only remembered by name: iCube runs them, Game Hub shows them.
-  if (GC_EXTS.includes(ext) || (ext === "iso" && f.size > 800 * 1048576)) {
-    const rec = { id: uid(), kind: "ext", system: "gc", name: prettyName(f.name), fileName: f.name, romName: f.name, size: f.size, addedAt: Date.now(), plays: 0 };
+  const forced = state.forceGC && Date.now() - state.forceGC < 5 * 60 * 1000;
+  if (forced || GC_EXTS.includes(ext) || (ext === "iso" && f.size > 800 * 1048576)) return addGameCube(f);
+  // A smaller .iso could be PlayStation or a trimmed GameCube disc: ask.
+  if (ext === "iso") {
+    const pick = await askSystem(f.name);
+    if (!pick) return null;
+    if (pick === "gc") return addGameCube(f);
+    const id = uid();
+    await db.put("roms", { id, blob: f.slice(0, f.size, "application/octet-stream") });
+    const rec = { id, kind: "rom", name: prettyName(f.name), system: pick, fileName: f.name, romName: f.name, size: f.size, addedAt: Date.now(), plays: 0 };
     await db.put("games", rec);
-    state.addedExternal = true;
     return rec;
   }
   let system = EXT_TO_SYSTEM[ext];
@@ -824,11 +838,26 @@ async function importFile(f) {
   }
   if (!system) system = await askSystem(f.name);
   if (!system) return null;
+  if (system === "gc") return addGameCube(f);
   const id = uid();
   await db.put("roms", { id, blob: f.slice(0, f.size, "application/octet-stream") });
   const rec = { id, kind: "rom", name: prettyName(romName), system, fileName: f.name, romName, size: f.size, addedAt: Date.now(), plays: 0 };
   if (system === "dos") Object.assign(rec, { dosExe, isBundle, noArt: true, artV: ART_VERSION });
   await db.put("games", rec);
+  return rec;
+}
+
+/** The next files picked are GameCube games, whatever their name or size. */
+function pickGameCube() {
+  state.forceGC = Date.now();
+  $("#filePicker").click();
+}
+
+/** A GameCube entry: Game Hub only remembers the file's name (iCube runs the game). */
+async function addGameCube(f) {
+  const rec = { id: uid(), kind: "ext", system: "gc", name: prettyName(f.name), fileName: f.name, romName: f.name, size: f.size, addedAt: Date.now(), plays: 0 };
+  await db.put("games", rec);
+  state.addedExternal = true;
   return rec;
 }
 
@@ -865,7 +894,7 @@ function askSystem(fileName) {
   return new Promise(resolve => {
     let done = false;
     const finish = v => { if (!done) { done = true; resolve(v); } };
-    const opts = Object.entries(SYSTEMS).filter(([, s]) => !s.app && !s.dos);
+    const opts = Object.entries(SYSTEMS).filter(([id, s]) => (!s.app && !s.dos) || id === "gc");
     openSheet(`<h3>Quelle console ?</h3><p class="lead">Impossible de savoir à quelle console correspond <b>${esc(fileName)}</b>.</p>
       <div class="list">${opts.map(([id, s]) => row("s-" + id, `<span style="width:10px;height:10px;border-radius:50%;background:${s.accent}"></span>`, s.label)).join("")}
       ${row("skip", I.trash, "Ignorer ce fichier")}</div>`, () => finish(null));
