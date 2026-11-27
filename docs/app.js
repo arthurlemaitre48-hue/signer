@@ -95,7 +95,7 @@ function sound(kind) {
 
 /* ------------------------------------------------------------------ state */
 const BUILTINS = [
-  { id: "builtin-icube", kind: "app", builtin: true, system: "gc", name: "iCube", url: "shortcuts://run-shortcut?name=iCube", guide: "gamecube", site: "https://icube-emu.com", blurb: "Ouvre iCube · GameCube et Wii (tes propres jeux)", viaShortcut: "iCube" },
+  { id: "builtin-icube", kind: "app", builtin: true, system: "gc", name: "iCube", url: "dolphinios://", guide: "gamecube", site: "https://icube-emu.com", blurb: "Ouvre iCube · GameCube et Wii (tes propres jeux)" },
   { id: "builtin-xcloud", kind: "link", builtin: true, system: "pc", name: "Xbox Cloud Gaming", url: "https://www.xbox.com/play", blurb: "Jeux PC et Xbox en streaming · xbox.com/play" },
   { id: "builtin-gfn", kind: "link", builtin: true, system: "pc", name: "GeForce NOW", url: "https://play.geforcenow.com", blurb: "Tes jeux Steam et Epic en streaming" },
 ];
@@ -351,32 +351,16 @@ function tick() {
 
 /* ------------------------------------------------------------------ actions */
 // Games that run in another app: Game Hub shows them (with box art) and opens the app.
+// iCube's own app link (Info.plist: dolphinios). No iOS Shortcut needed.
 const EXT_LAUNCH = {
-  gc: { name: "iCube", url: "shortcuts://run-shortcut?name=iCube", viaShortcut: "iCube", site: "https://icube-emu.com", guide: "gamecube" },
+  gc: { name: "iCube", url: "dolphinios://", site: "https://icube-emu.com", guide: "gamecube" },
 };
 const GC_EXTS = ["rvz", "gcm", "ciso", "gcz", "nkit"];
 
-/** Apps opened through an iOS Shortcut: the first time, help the player create it. */
-async function launchViaShortcut(app) {
-  if (await getSetting("shortcut:" + app.viaShortcut, false)) return openApp(app);
-  openShortcutSetup(app);
-}
-
-function openShortcutSetup(app) {
-  sound("select");
-  openSheet(`<h3>Raccourci « ${esc(app.viaShortcut)} »</h3>
-    <p class="lead">Game Hub ouvre ${esc(app.name)} grâce à un raccourci iOS. Il faut le créer une seule fois (30 secondes) :</p>
-    <ol class="steps">
-      <li>Appuie sur <b>Créer le raccourci</b> ci-dessous : l'app <b>Raccourcis</b> s'ouvre sur un nouveau raccourci.</li>
-      <li>Appuie sur <b>Ajouter une action</b>, cherche <b>Ouvrir l'app</b> et choisis-la.</li>
-      <li>Appuie sur le mot <b>App</b> et choisis <b>${esc(app.name)}</b>.</li>
-      <li>En haut, appuie sur le nom du raccourci, choisis <b>Renommer</b> et écris exactement <b>${esc(app.viaShortcut)}</b>. Puis <b>OK</b>.</li>
-      <li>Reviens dans Game Hub et appuie sur <b>C'est fait</b>.</li>
-    </ol>
-    <button class="btn-wide" id="scCreate">Créer le raccourci</button>
-    <button class="btn-wide ghost" id="scDone" style="margin-top:10px">C'est fait, ouvrir ${esc(app.name)}</button>`);
-  $("#scCreate").onclick = () => { location.href = "shortcuts://create-shortcut"; };
-  $("#scDone").onclick = async () => { await setSetting("shortcut:" + app.viaShortcut, true); closeSheet(); openApp(app); };
+/** iCube for this game: with the disc's ID, dolphinios://play?id=… starts the game itself. */
+function launcherFor(it) {
+  const app = EXT_LAUNCH[it.system];
+  return it.discId ? { ...app, url: "dolphinios://play?id=" + encodeURIComponent(it.discId) } : app;
 }
 
 /** The main action: play a game, open a link or app, or add games. */
@@ -384,8 +368,8 @@ function activate(it) {
   if (!it) return;
   if (it.kind === "rom") return play(it);
   if (it.kind === "link") return openLink(it);
-  if (it.kind === "app") return it.viaShortcut ? launchViaShortcut(it) : openApp(it);
-  if (it.kind === "ext") { it.lastPlayed = Date.now(); it.plays = (it.plays || 0) + 1; db.put("games", it); return launchViaShortcut(EXT_LAUNCH[it.system]); }
+  if (it.kind === "app") return openApp(it);
+  if (it.kind === "ext") { it.lastPlayed = Date.now(); it.plays = (it.plays || 0) + 1; db.put("games", it); return openApp(launcherFor(it)); }
   if (it.kind === "add") return it.system === "gc" ? pickGameCube() : it.appTab ? openShortcutForm(it.system) : openAdd();
 }
 
@@ -444,7 +428,8 @@ function openGame(it) {
   const shots = img.shots;
   const facts = [];
   if (it.kind === "ext") {
-    facts.push(["Console", sys.label], ["Se lance dans", EXT_LAUNCH[it.system]?.name || "une autre app"]);
+    facts.push(["Console", sys.label], ["Se lance dans", EXT_LAUNCH[it.system]?.name || "une autre app"],
+      ["Jouer", it.discId ? `Lance le jeu directement (code ${it.discId})` : "Ouvre la bibliothèque d'iCube"]);
     if (it.fileName) facts.push(["Fichier", it.fileName]);
     if (it.size) facts.push(["Taille", fmtSize(it.size)]);
   } else if (it.kind === "rom") {
@@ -472,8 +457,7 @@ function openGame(it) {
       </div>
       ${shots.length ? `<h4>Captures d'écran</h4><div class="gp-shots">${shots.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>` : ""}
       ${it.kind === "app" ? `<button class="btn-wide ghost" data-gp="guide">Comment installer ${esc(it.name)}</button>` : ""}
-      ${it.kind === "ext" ? `<button class="btn-wide ghost" data-gp="shortcut">Créer le raccourci ${esc(EXT_LAUNCH[it.system]?.viaShortcut || "")}</button>
-        <button class="btn-wide ghost" data-gp="guide" style="margin-top:10px">Comment installer ${esc(EXT_LAUNCH[it.system]?.name || "l'app")}</button>` : ""}
+      ${it.kind === "ext" ? `<button class="btn-wide ghost" data-gp="guide">Comment installer ${esc(EXT_LAUNCH[it.system]?.name || "l'app")}</button>` : ""}
       <h4>Infos</h4>
       <dl class="gp-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
     </div>`;
@@ -496,7 +480,6 @@ gpage.addEventListener("click", e => {
   if (act === "play") activate(it);
   if (act === "more") openOptions(it);
   if (act === "guide") openGuide(it.guide || EXT_LAUNCH[it.system]?.guide);
-  if (act === "shortcut") openShortcutSetup(EXT_LAUNCH[it.system] || it);
 });
 // Pictures that fail to load just disappear.
 gpage.addEventListener("error", e => { if (e.target.tagName === "IMG" && !e.target.closest(".cover")) e.target.remove(); }, true);
@@ -561,16 +544,13 @@ function openApp(it) {
     window.removeEventListener("pagehide", onHide);
     if (left) return;
     openSheet(`<h3>Ouvrir ${esc(it.name)} ?</h3>
-      <p class="lead">${it.viaShortcut
-        ? `Cette tuile lance un raccourci iOS appelé <b>${esc(it.viaShortcut)}</b>. Crée-le une fois : ouvre l'app <b>Raccourcis</b>, appuie sur <b>+</b>, ajoute <b>Ouvrir l'app</b>, choisis ${esc(it.name)} et nomme le raccourci <b>${esc(it.viaShortcut)}</b>. ${esc(it.name)} n'est pas sur l'App Store : il faut d'abord l'installer avec un ordinateur.`
-        : `Si rien ne s'est passé, ${esc(it.name)} n'est pas encore installé sur cet iPhone. Il n'est pas sur l'App Store : il faut l'installer avec un ordinateur, et il a besoin du JIT.`}</p>
+      <p class="lead">Si rien ne s'est passé, ${esc(it.name)} n'est pas encore installé sur cet iPhone (ou sa version est trop ancienne). Il n'est pas sur l'App Store : il faut l'installer avec un ordinateur.</p>
       <div class="list">
         ${row("guide", I.book, "Comment installer " + esc(it.name), "Pas à pas")}
         ${row("site", I.link, "Page de téléchargement officielle", esc(it.site.replace(/^https:\/\//, "")))}
-        ${row("again", I.play, "Réessayer", "Ouvre " + esc(it.url))}
+        ${row("again", I.play, "Réessayer", "Ouvre " + esc(it.name))}
       </div>`);
     sheet.querySelector('[data-act="guide"]').onclick = () => openGuide(it.guide);
-    if (it.viaShortcut) setSetting("shortcut:" + it.viaShortcut, false);   // show the setup steps again next time
     sheet.querySelector('[data-act="site"]').onclick = () => { window.open(it.site, "_blank", "noopener"); closeSheet(); };
     sheet.querySelector('[data-act="again"]').onclick = () => { closeSheet(); location.href = it.url; };
   }, 1600);
@@ -661,8 +641,8 @@ function openShortcutForm(defaultSystem, existing) {
   }
   const hints = {
     web: ["Adresse du site", "https://www.xbox.com/play"],
-    app: ["Lien d'app", "ex. un lien de jeu Delta"],
-    shortcut: ["Nom du raccourci", "ex. iCube (créé dans l'app Raccourcis)"],
+    app: ["Lien d'app", "ex. dolphinios:// pour iCube"],
+    shortcut: ["Nom du raccourci", "ex. Mon raccourci (créé dans l'app Raccourcis)"],
   };
   openSheet(`
     <h3>${existing ? "Modifier le raccourci" : "Nouveau raccourci"}</h3>
@@ -672,7 +652,7 @@ function openShortcutForm(defaultSystem, existing) {
     ${segHTML("type", [["web", "Site web"], ["app", "Lien d'app"], ["shortcut", "Raccourci iOS"]], type)}
     <div class="field"><label>Choix rapide</label></div>
     <div class="seg" id="quick">
-      <button type="button" data-q="iCube|iCube|gc|shortcut">iCube</button>
+      <button type="button" data-q="iCube|dolphinios://|gc|app">iCube</button>
       <button type="button" data-q="GeForce NOW|https://play.geforcenow.com|pc">GeForce NOW</button>
       <button type="button" data-q="Xbox Cloud|https://www.xbox.com/play|pc">Xbox Cloud</button>
     </div>
@@ -879,12 +859,79 @@ function pickGameCube() {
   $("#filePicker").click();
 }
 
-/** A GameCube entry: Game Hub only remembers the file's name (iCube runs the game). */
+/** A GameCube entry: Game Hub only keeps the file's name and its disc ID (iCube runs the game). */
 async function addGameCube(f) {
-  const rec = { id: uid(), kind: "ext", system: "gc", name: prettyName(f.name), fileName: f.name, romName: f.name, size: f.size, addedAt: Date.now(), plays: 0 };
-  await db.put("games", rec);
+  const disc = await readDiscInfo(f);
   state.addedExternal = true;
+  // Adding the same file again fills in what's missing (e.g. the disc ID) instead of making a twin.
+  const twin = (await db.all("games")).find(g => g.kind === "ext" && g.system === "gc" && g.fileName === f.name && g.size === f.size);
+  if (twin) {
+    if (disc && !twin.discId) { twin.discId = disc.id; await db.put("games", twin); }
+    return twin;
+  }
+  let name = prettyName(f.name.replace(/\.nkit(?=\.[a-z0-9]+$)/i, ""));
+  if (disc?.title && (/^[A-Z0-9]{6}$/.test(name) || name.length < 3)) name = disc.title;   // file named by its code
+  const rec = { id: uid(), kind: "ext", system: "gc", name, fileName: f.name, romName: f.name, size: f.size, addedAt: Date.now(), plays: 0 };
+  if (disc) rec.discId = disc.id;
+  await db.put("games", rec);
   return rec;
+}
+
+/**
+ * Reads a GameCube or Wii disc's ID (e.g. GMSE01) and title from the start of the file, in every
+ * format iCube opens. Only a few kilobytes are read, never the whole disc. Layouts from Dolphin's
+ * DiscIO: plain .iso/.gcm (header at 0), WIA/RVZ (raw disc header at 0x58), CISO (data at 0x8000),
+ * WBFS (at one HD sector), GCZ (first block, usually zlib).
+ */
+async function readDiscInfo(f) {
+  const bytes = async (from, len) => new Uint8Array(await f.slice(from, from + len).arrayBuffer());
+  try {
+    const head = await bytes(0, 0x100);
+    const tag = String.fromCharCode(...head.subarray(0, 4));
+    let disc;
+    if (tag === "RVZ\x01" || tag === "WIA\x01") disc = head.subarray(0x58, 0xD8);
+    else if (tag === "CISO") disc = await bytes(0x8000, 0x80);
+    else if (tag === "WBFS") disc = await bytes(2 ** head[8], 0x80);
+    else if (head[0] === 0x01 && head[1] === 0xC0 && head[2] === 0x0B && head[3] === 0xB1) disc = await gczStart(f, head);
+    else disc = head;
+    if (!disc || disc.length < 0x40) return null;
+    const v = new DataView(disc.buffer, disc.byteOffset, disc.byteLength);
+    if (v.getUint32(0x1C) !== 0xC2339F3D && v.getUint32(0x18) !== 0x5D1C9EA3) return null;   // GameCube / Wii magic
+    const id = String.fromCharCode(...disc.subarray(0, 6));
+    if (!/^[A-Z0-9]{6}$/.test(id)) return null;
+    const raw = disc.subarray(0x20, Math.min(disc.length, 0x80));
+    const end = raw.indexOf(0);
+    let title = "";
+    try { title = new TextDecoder("shift_jis").decode(raw.subarray(0, end < 0 ? raw.length : end)).trim(); } catch {}
+    return { id, title };
+  } catch { return null; }
+}
+
+/** The first bytes of a .gcz disc: its first block, stored as is or zlib-compressed. */
+async function gczStart(f, head) {
+  const v = new DataView(head.buffer);
+  const blocks = v.getUint32(28, true);
+  if (!blocks) return null;
+  const FLAG = 1n << 63n;
+  const ptr = new DataView(await f.slice(32, 48).arrayBuffer());
+  const p0 = ptr.getBigUint64(0, true);
+  const p1 = blocks > 1 ? ptr.getBigUint64(8, true) : v.getBigUint64(8, true);
+  const base = 32 + 12 * blocks;   // after the header, the block pointers and their hashes
+  const start = base + Number(p0 & (FLAG - 1n)), end = base + Number(p1 & (FLAG - 1n));
+  const block = f.slice(start, Math.min(end, start + 0x10000));
+  if (p0 & FLAG) return new Uint8Array(await block.slice(0, 0x80).arrayBuffer());
+  const reader = block.stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+  const out = new Uint8Array(0x80);
+  let got = 0;
+  try {
+    while (got < out.length) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const take = value.subarray(0, out.length - got);
+      out.set(take, got); got += take.length;
+    }
+  } finally { reader.cancel().catch(() => {}); }
+  return out.subarray(0, got);
 }
 
 /* ---------- PC (DOS) games ---------- */
@@ -1030,9 +1077,10 @@ function openGuide(section) {
       <li>Télécharge iCube seulement sur ses pages officielles : <a href="https://icube-emu.com" target="_blank" rel="noopener">icube-emu.com</a> ou <a href="https://provenance.itch.io/icube" target="_blank" rel="noopener">provenance.itch.io/icube</a>.</li>
       <li>Branche ton iPhone, ouvre le fichier iCube dans Sideloadly, connecte-toi avec ton identifiant Apple et installe.</li>
       <li>Sur l'iPhone : <b>Réglages → Général → VPN et gestion de l'appareil</b>, fais confiance à ton identifiant. Puis <b>Réglages → Confidentialité et sécurité → Mode développeur</b>, active-le et redémarre.</li>
-      <li>Crée le raccourci <b>iCube</b> : la première fois que tu appuies sur <b>Jouer</b> sur un jeu GameCube, Game Hub t'ouvre l'app Raccourcis et te guide (30 secondes).</li>
       <li>Mets tes propres jeux GameCube (copiés depuis tes disques) dans iCube avec l'app Fichiers.</li>
-      <li><b>Pour les voir dans Game Hub :</b> appuie sur <b>+</b>, puis <b>Importer des fichiers de jeux</b>, et choisis les mêmes fichiers (<code>.iso</code>, <code>.rvz</code>…). Game Hub ne copie pas les jeux, il crée les tuiles avec leur jaquette. Appuyer sur <b>Jouer</b> ouvre iCube.</li></ol>
+      <li><b>Pour les voir dans Game Hub :</b> appuie sur <b>+</b>, puis <b>Ajouter des jeux GameCube</b>, et choisis les mêmes fichiers (<code>.iso</code>, <code>.rvz</code>…). Game Hub ne copie pas les jeux : il lit juste le code du disque et crée la tuile avec sa jaquette.</li>
+      <li>Appuie sur <b>Jouer</b> : iCube s'ouvre et lance ce jeu tout seul. <b>Aucun raccourci à créer.</b> La première fois, iOS peut demander « Ouvrir dans iCube ? » : réponds <b>Ouvrir</b>.</li></ol>
+      Si iCube s'ouvre sur sa liste de jeux au lieu du jeu, c'est que ce jeu n'est pas encore dans iCube, ou que sa tuile date d'avant : ajoute à nouveau le même fichier dans Game Hub et la tuile sera mise à jour.<br><br>
       Avec un identifiant Apple gratuit, iCube s'arrête après <b>7 jours</b> : réinstalle-le depuis le Mac avec Sideloadly.`)}
     ${sec("pc", "Jeux PC : toutes les options", "AU CHOIX", "mid", `
       <ul><li><b>GeForce NOW</b> (gratuit) et <b>Xbox Cloud Gaming</b> (Game Pass Ultimate) : les jeux tournent sur des serveurs et arrivent en vidéo. Tuiles dans l'onglet PC. Ouvre-les une fois dans Safari et fais <b>Sur l'écran d'accueil</b> pour le plein écran.</li>

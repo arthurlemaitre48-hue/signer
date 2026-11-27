@@ -1,5 +1,5 @@
 // Game Hub service worker: makes the hub and the emulator work offline.
-const VERSION = "gamehub-v15";
+const VERSION = "gamehub-v16";
 const SHELL = [
   "./", "index.html", "app.css", "app.js", "db.js", "play.html", "manifest.webmanifest",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
