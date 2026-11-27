@@ -95,7 +95,7 @@ function sound(kind) {
 
 /* ------------------------------------------------------------------ state */
 const BUILTINS = [
-  { id: "builtin-icube", kind: "app", builtin: true, system: "gc", name: "iCube", url: "dolphinios://", guide: "gamecube", site: "https://icube-emu.com", blurb: "Ouvre iCube · GameCube et Wii (tes propres jeux)" },
+  { id: "builtin-icube", kind: "app", builtin: true, system: "gc", name: "iCube", url: "dolphinios://", guide: "gamecube", site: "https://icube-emu.com", download: "apps/iCube.ipa", blurb: "Ouvre iCube · GameCube et Wii (tes propres jeux)" },
   { id: "builtin-xcloud", kind: "link", builtin: true, system: "pc", name: "Xbox Cloud Gaming", url: "https://www.xbox.com/play", blurb: "Jeux PC et Xbox en streaming · xbox.com/play" },
   { id: "builtin-gfn", kind: "link", builtin: true, system: "pc", name: "GeForce NOW", url: "https://play.geforcenow.com", blurb: "Tes jeux Steam et Epic en streaming" },
 ];
@@ -352,10 +352,14 @@ function tick() {
 /* ------------------------------------------------------------------ actions */
 // Games that run in another app: Game Hub shows them (with box art) and opens the app.
 // iCube's own app link (Info.plist: dolphinios). No iOS Shortcut needed.
+const ICUBE_IPA = new URL("apps/iCube.ipa", location.href).href;   // copy of the official iOS-Beta9 build
 const EXT_LAUNCH = {
-  gc: { name: "iCube", url: "dolphinios://", site: "https://icube-emu.com", guide: "gamecube" },
+  gc: { name: "iCube", url: "dolphinios://", site: "https://icube-emu.com", guide: "gamecube", download: ICUBE_IPA },
 };
 const GC_EXTS = ["rvz", "gcm", "ciso", "gcz", "nkit"];
+
+/** The native app behind a tile: the app itself, or the one an external game runs in. */
+const appOf = it => it.kind === "app" ? it : it.kind === "ext" ? EXT_LAUNCH[it.system] : null;
 
 /** iCube for this game: with the disc's ID, dolphinios://play?id=… starts the game itself. */
 function launcherFor(it) {
@@ -456,8 +460,8 @@ function openGame(it) {
         <button class="btn-round" data-gp="more" aria-label="Options">${I.dots}</button>
       </div>
       ${shots.length ? `<h4>Captures d'écran</h4><div class="gp-shots">${shots.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>` : ""}
-      ${it.kind === "app" ? `<button class="btn-wide ghost" data-gp="guide">Comment installer ${esc(it.name)}</button>` : ""}
-      ${it.kind === "ext" ? `<button class="btn-wide ghost" data-gp="guide">Comment installer ${esc(EXT_LAUNCH[it.system]?.name || "l'app")}</button>` : ""}
+      ${appOf(it) ? `${appOf(it).download ? `<button class="btn-wide ghost" data-gp="download" style="margin-bottom:10px">Télécharger ${esc(appOf(it).name)}</button>` : ""}
+        <button class="btn-wide ghost" data-gp="guide">Comment installer ${esc(appOf(it).name)}</button>` : ""}
       <h4>Infos</h4>
       <dl class="gp-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
     </div>`;
@@ -480,6 +484,7 @@ gpage.addEventListener("click", e => {
   if (act === "play") activate(it);
   if (act === "more") openOptions(it);
   if (act === "guide") openGuide(it.guide || EXT_LAUNCH[it.system]?.guide);
+  if (act === "download") window.open(new URL(appOf(it).download, location.href).href, "_blank", "noopener");
 });
 // Pictures that fail to load just disappear.
 gpage.addEventListener("error", e => { if (e.target.tagName === "IMG" && !e.target.closest(".cover")) e.target.remove(); }, true);
@@ -546,11 +551,13 @@ function openApp(it) {
     openSheet(`<h3>Ouvrir ${esc(it.name)} ?</h3>
       <p class="lead">Si rien ne s'est passé, ${esc(it.name)} n'est pas encore installé sur cet iPhone (ou sa version est trop ancienne). Il n'est pas sur l'App Store : il faut l'installer avec un ordinateur.</p>
       <div class="list">
+        ${it.download ? row("download", I.folder, "Télécharger " + esc(it.name), "Le fichier .ipa à installer") : ""}
         ${row("guide", I.book, "Comment installer " + esc(it.name), "Pas à pas")}
         ${row("site", I.link, "Page de téléchargement officielle", esc(it.site.replace(/^https:\/\//, "")))}
         ${row("again", I.play, "Réessayer", "Ouvre " + esc(it.name))}
       </div>`);
     sheet.querySelector('[data-act="guide"]').onclick = () => openGuide(it.guide);
+    if (it.download) sheet.querySelector('[data-act="download"]').onclick = () => { window.open(new URL(it.download, location.href).href, "_blank", "noopener"); closeSheet(); };
     sheet.querySelector('[data-act="site"]').onclick = () => { window.open(it.site, "_blank", "noopener"); closeSheet(); };
     sheet.querySelector('[data-act="again"]').onclick = () => { closeSheet(); location.href = it.url; };
   }, 1600);
@@ -1074,7 +1081,7 @@ function openGuide(section) {
     ${sec("gamecube", "GameCube (iCube)", "AVANCÉ", "hard", `
       Une app web ne peut pas faire tourner la GameCube, donc la tuile <b>iCube</b> de l'onglet GameCube ouvre l'app iCube. Son mode <b>sans JIT</b> évite l'app VPN, mais il est plus lent : certains jeux tournent bien, d'autres non.
       <ol><li>Sur ton Mac, installe <b>Sideloadly</b> (ça marche aussi sur les Mac Intel).</li>
-      <li>Télécharge iCube seulement sur ses pages officielles : <a href="https://icube-emu.com" target="_blank" rel="noopener">icube-emu.com</a> ou <a href="https://provenance.itch.io/icube" target="_blank" rel="noopener">provenance.itch.io/icube</a>.</li>
+      <li>Télécharge iCube : <a href="${ICUBE_IPA}" target="_blank" rel="noopener">iCube.ipa</a> (bêta 9, 83 Mo, copie du fichier officiel), ou la toute dernière version sur <a href="https://icube-emu.com/downloads/" target="_blank" rel="noopener">icube-emu.com</a>. Ne le prends nulle part ailleurs.</li>
       <li>Branche ton iPhone, ouvre le fichier iCube dans Sideloadly, connecte-toi avec ton identifiant Apple et installe.</li>
       <li>Sur l'iPhone : <b>Réglages → Général → VPN et gestion de l'appareil</b>, fais confiance à ton identifiant. Puis <b>Réglages → Confidentialité et sécurité → Mode développeur</b>, active-le et redémarre.</li>
       <li>Mets tes propres jeux GameCube (copiés depuis tes disques) dans iCube avec l'app Fichiers.</li>

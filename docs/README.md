@@ -5,7 +5,7 @@ A console-style game launcher that runs as a web app on your phone. You don't in
 - Plays **Game Boy, Game Boy Color, GBA, DS, Nintendo 64, PlayStation, NES and SNES** games right in Safari (EmulatorJS, bundled here).
 - Works fully with a **controller**: the D-pad moves a focus ring on every screen, A selects, B goes back.
 - Has a carousel home screen with system tabs, a Steam-style library, and a page for each game with its box art, title screen and gameplay screenshots. Pictures are matched automatically by game name. Games without a match get generated artwork.
-- Opens **iCube** (GameCube) with its own app link, no iOS Shortcut needed. Game Hub reads each disc's ID from the file header, so **Jouer** starts that game directly in iCube (`dolphinios://play?id=…`). iCube has to be installed separately.
+- Opens **iCube** (GameCube) with its own app link, no iOS Shortcut needed. Game Hub reads each disc's ID from the file header, so **Jouer** starts that game directly in iCube (`dolphinios://play?id=…`). iCube has to be installed separately. A copy of the official iOS-Beta9 build (`com.joemattiello.iCube`, 1.0.0-beta9-ios, downloaded from icube-emu.com) is in `apps/iCube.ipa`; iCube is GPL-2.0, source at https://github.com/Provenance-Emu/iCube.
 - Adds **shortcut tiles** for anything else: Delta, cloud gaming, any app link or iOS Shortcut.
 - Runs **1990s PC (DOS) games** from a .zip, with on-screen arrows and keys, tap-to-click, controller support and automatic saves (DOSBox engine from js-dos).
 - Works offline once installed. Games, saves and covers stay on the device.
