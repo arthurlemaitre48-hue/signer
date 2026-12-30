@@ -20,7 +20,8 @@ export type Fighter = {
 	kind: string,
 	title: string,
 	boss: boolean,
-	alive: boolean,
+	yields: boolean, -- at 0 HP: State Yield instead of Dead
+	alive: boolean, -- false once dead or yielded: out of the fight for good
 
 	hp: number,
 	maxHp: number,
@@ -315,8 +316,9 @@ function Combat.kill(f: Fighter, cause: string)
 	end
 	f.alive = false
 	f.hp = 0
+	f.wantBlock = false
 	dropQueue(f)
-	setState(f, "Dead")
+	setState(f, if f.yields then "Yield" else "Dead")
 	publish(f)
 	f.killed(cause)
 end
@@ -326,12 +328,13 @@ export type Setup = {
 	team: string, kind: string, title: string, boss: boolean,
 	hp: number, stamina: number, poise: number, power: number,
 	killed: (cause: string) -> (),
+	yields: boolean?,
 }
 
 function Combat.add(s: Setup): Fighter
 	local f: Fighter = {
 		model = s.model, root = s.root, humanoid = s.humanoid, player = s.player,
-		team = s.team, kind = s.kind, title = s.title, boss = s.boss, alive = true,
+		team = s.team, kind = s.kind, title = s.title, boss = s.boss, yields = s.yields == true, alive = true,
 		hp = s.hp, maxHp = s.hp, stamina = s.stamina, maxStamina = s.stamina,
 		poise = s.poise, maxPoise = s.poise, power = s.power, reach = 0, weaponSpeed = 1,
 		stats = nil, drinks = 0, maxDrinks = 0,
@@ -382,6 +385,7 @@ local function settleHit(p: Pending)
 		poise = v.poise,
 		maxPoise = v.maxPoise,
 		stats = v.stats,
+		yields = v.yields,
 	})
 	if not outcome then
 		return
@@ -418,8 +422,8 @@ local function settleHit(p: Pending)
 		setState(a, "Broken", Config.ParryStagger)
 		a.open = true
 	end
-	if outcome.victimState == "Dead" then
-		Combat.kill(v, if a.kind == "Draugr" or a.kind == "Shieldman" then `a {a.title}` else a.title)
+	if outcome.victimState == "Dead" or outcome.victimState == "Yield" then
+		Combat.kill(v, if not a.player and not a.boss then `a {a.title}` else a.title)
 	elseif outcome.victimState then
 		dropQueue(v)
 		v.chain = 0

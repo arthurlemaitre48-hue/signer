@@ -27,6 +27,7 @@ local person = ""
 local generation = 1
 local nextAt = 0
 local token = 0
+local held = false
 local isFree: () -> boolean = function()
 	return false
 end
@@ -48,6 +49,11 @@ end
 -- A scene takes the subtitle line over: forget ours.
 function Lore.yield()
 	token += 1
+end
+
+-- While somebody is talking to her there is nothing else to notice.
+function Lore.hold(on: boolean)
+	held = on
 end
 
 -- A new ferryman has not heard any of it.
@@ -72,7 +78,7 @@ end
 local function nearestDead(from: Vector3, except: Instance?): number
 	local best = math.huge
 	for _, m in CollectionService:GetTagged("Combatant") do
-		if m ~= except and m:IsA("Model") and m:GetAttribute("Team") == "Dead" and m:GetAttribute("State") ~= "Dead" then
+		if m ~= except and m:IsA("Model") and m:GetAttribute("Team") == "Dead" and m:GetAttribute("State") ~= "Dead" and m:GetAttribute("State") ~= "Yield" then
 			local hp = m:GetAttribute("HP")
 			if type(hp) ~= "number" or hp > 0 then
 				best = math.min(best, (m:GetPivot().Position - from).Magnitude)
@@ -126,7 +132,7 @@ local function look(character: Model)
 	if dead < CLOSE then
 		return
 	end
-	if dead < SIGHT and once("FirstDead", Whispers.FirstDead) then
+	if dead < SIGHT and Workspace:GetAttribute("Chapter") ~= 2 and once("FirstDead", Whispers.FirstDead) then
 		return
 	end
 	local hp, max = character:GetAttribute("HP"), character:GetAttribute("MaxHP")
@@ -202,17 +208,35 @@ local function watch(m: Instance)
 	local function check()
 		if not done and m:GetAttribute("State") == "Dead" then
 			done = true
-			if m:GetAttribute("Team") == "Dead" and not m:GetAttribute("IsBoss") then
+			if m:GetAttribute("Team") == "Dead" and m:GetAttribute("Enemy") ~= "Guard" and not m:GetAttribute("IsBoss") then
 				lastWord(m)
 			end
 		end
 	end
-	m:GetAttributeChangedSignal("State"):Connect(check)
+	m:GetAttributeChangedSignal("State"):Connect(function()
+		check()
+		if m:GetAttribute("State") == "Yield" and isFree() then
+			task.delay(1.6, function()
+				local c = Players.LocalPlayer.Character
+				if isFree() and c and nearestDead(c:GetPivot().Position) >= CLOSE then
+					once("FirstYield", Whispers.FirstYield)
+				end
+			end)
+		end
+	end)
 end
 
 -- `free` says whether the world has the player's attention: playing, and no scene.
 function Lore.start(free: () -> boolean)
-	isFree = free
+	isFree = function()
+		return not held and free()
+	end
+	Workspace:GetAttributeChangedSignal("Chapter"):Connect(function()
+		-- Other ground, other stones.
+		table.clear(spots)
+		table.clear(lastAt)
+		spotsAt = -math.huge
+	end)
 	for _, m in CollectionService:GetTagged("Combatant") do
 		watch(m)
 	end

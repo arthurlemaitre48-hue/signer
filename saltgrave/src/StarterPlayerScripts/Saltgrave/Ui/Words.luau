@@ -6,19 +6,36 @@ local Types = require(ReplicatedStorage:WaitForChild("Saltgrave"):WaitForChild("
 
 local Words = {}
 
-Words.FireOrder = { "Landing", "Netmakers", "Shipgrave" }
+-- By chapter. Only the fires of the open one can be walked to.
+Words.FireOrder = {
+	{ "Landing", "Netmakers", "Shipgrave" },
+	{ "AudsFarm", "Kaldvik", "Hollowness", "Ternholt" },
+} :: { { string } }
 
 local FIRES: { [string]: string } = {
 	Landing = "The Landing",
 	Netmakers = "The Netmakers",
 	Shipgrave = "The Shipgrave",
+	AudsFarm = "Aud's Farm",
+	Kaldvik = "Kaldvik",
+	Hollowness = "Hollowness",
+	Ternholt = "Ternholt",
 }
 
 Words.Fires = {
 	Landing = "Where the boat was pulled up.",
 	Netmakers = "Nets still on the frames. No one to mend them.",
 	Shipgrave = "Old hulls, keel up, like roofs.",
+	AudsFarm = "Four fields, more stone than field. The jetty is new.",
+	Kaldvik = "Ship-sheds, and room on the benches.",
+	Hollowness = "Up the valley, out of the wind. Smoke at all hours.",
+	Ternholt = "A hall on bare rock. You smell the bread before you see it.",
 } :: { [string]: string }
+
+-- The fires of the chapter that lies open.
+function Words.open(): { string }
+	return Words.FireOrder[if workspace:GetAttribute("Chapter") == 2 then 2 else 1]
+end
 
 function Words.fire(id: string?): string
 	if not id or id == "" then

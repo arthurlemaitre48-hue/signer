@@ -1,23 +1,31 @@
 --!strict
--- Things a hand can reach: a fire, the toll she dropped.
+-- What a hand can reach: a fire, the toll she dropped, the boat, and people who would talk.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Saltgrave.Net)
+local Strings = require(ReplicatedStorage.Saltgrave.Content.Strings)
+local Talks = require(ReplicatedStorage.Saltgrave.Content.Talks)
+local Types = require(ReplicatedStorage.Saltgrave.Types)
 local Ports = require(script.Parent.Ports)
 
 local Interact = {}
 
 type Spot = { id: string, text: string }
 
-local FIRE_REACH, TOLL_REACH = 9, 7
+local FIRE_REACH, TOLL_REACH, FERRY_REACH, TALK_REACH = 9, 7, 12, 8
+local flags: { [string]: boolean } = {}
 local active = false
 local spot: Spot? = nil
 local shown: string? = nil
 local nextLook = 0
 local usedAt = 0
+
+Net.event("Profile").OnClientEvent:Connect(function(view: Types.ProfileView)
+	flags = if view.character then view.character.flags else {}
+end)
 
 -- The interface draws "[E]" as a key cap. A thumb needs no key.
 local function keyCap(): string
@@ -66,6 +74,28 @@ local function nearest(tag: string, from: Vector3, reach: number): Instance?
 	return pick
 end
 
+local function markerNear(name: string, from: Vector3, reach: number): boolean
+	local world = workspace:FindFirstChild("World")
+	local markers = world and world:FindFirstChild("Markers")
+	local part = markers and markers:FindFirstChild(name)
+	return part ~= nil and part:IsA("BasePart") and (part.Position - from).Magnitude < reach
+end
+
+-- Asked of the world each time, so a change of chapter needs no word here.
+local function person(from: Vector3): Spot?
+	if workspace:GetAttribute("Chapter") ~= 2 then
+		return nil
+	end
+	for _, name in Talks.Names do
+		if markerNear("Talk_" .. name, from, TALK_REACH) then
+			local again = flags[string.lower(name)] == true
+			local text = if again then string.gsub(Strings.Prompts.Again, "{value}", name) else Strings.Prompts[name]
+			return { id = "talk_" .. name, text = text }
+		end
+	end
+	return nil
+end
+
 local function find(from: Vector3): Spot?
 	local toll = nearest("DroppedToll", from, TOLL_REACH)
 	if toll then
@@ -82,6 +112,13 @@ local function find(from: Vector3): Spot?
 			name = "the " .. name
 		end
 		return { id = id, text = `Rest at {name}` }
+	end
+	local talker = person(from)
+	if talker then
+		return talker
+	end
+	if flags.hallvard and flags.ending and markerNear("Ferry", from, FERRY_REACH) then
+		return { id = "ferry", text = if workspace:GetAttribute("Chapter") == 2 then Strings.Prompts.FerryBack else Strings.Prompts.FerryOut }
 	end
 	return nil
 end

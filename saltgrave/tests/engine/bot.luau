@@ -191,7 +191,10 @@ do
 	errors("first fight")
 end
 -- rest at a fire
-local fires = game:GetService("CollectionService"):GetTagged("Shorefire")
+local fires = {}
+for _, f in game:GetService("CollectionService"):GetTagged("Shorefire") do
+	if f:IsDescendantOf(game:GetService("Workspace")) then table.insert(fires, f) end -- the closed chapter's fires wait in ServerStorage
+end
 check("three fires", #fires == 3, #fires)
 local function atFire(id)
 	for _, f in fires do if f:GetAttribute("FireId") == id then

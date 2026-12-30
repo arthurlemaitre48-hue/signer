@@ -18,6 +18,7 @@ local Settings = require(script.Parent.Settings)
 local Menu = require(script.Parent.Menu)
 local Hud = require(script.Parent.Hud)
 local BossBar = require(script.Parent.BossBar)
+local Choice = require(script.Parent.Choice)
 local FireMenu = require(script.Parent.FireMenu)
 local DeathScreen = require(script.Parent.DeathScreen)
 local Toasts = require(script.Parent.Toasts)
@@ -36,6 +37,7 @@ type Parts = {
 	fire: FireMenu.FireMenu,
 	death: DeathScreen.DeathScreen,
 	toasts: Toasts.Toasts,
+	choice: Choice.Choice,
 }
 
 local parts: Parts? = nil
@@ -68,6 +70,9 @@ local function onPhase(p: Parts, name: string, data: { [string]: unknown })
 	updateHud(p)
 	if name ~= "Fire" then
 		p.fire.close()
+	end
+	if name == "Menu" or name == "Dead" then
+		p.choice.close()
 	end
 	if name == "Menu" then
 		p.overlay.fade(false, 1.2)
@@ -161,6 +166,7 @@ function UiRoot.start(hooks: Hooks)
 	local hud = Hud.new(hudLayer, Stage.gui())
 	local boss = BossBar.new(hudLayer)
 	local toasts = Toasts.new(hudLayer)
+	local choice = Choice.new(storyLayer)
 	local settings = Settings.new(function(key, value)
 		Net.event("SaveSetting"):FireServer(key, value)
 	end, function(key, value)
@@ -219,7 +225,7 @@ function UiRoot.start(hooks: Hooks)
 		end,
 	})
 	local death = DeathScreen.new(screenLayer, overlay)
-	local p: Parts = { hooks = hooks, overlay = overlay, subtitles = subtitles, hud = hud, boss = boss, menu = menu, fire = fire, death = death, toasts = toasts }
+	local p: Parts = { hooks = hooks, overlay = overlay, subtitles = subtitles, hud = hud, boss = boss, menu = menu, fire = fire, death = death, toasts = toasts, choice = choice }
 	parts = p
 
 	Stage.start()
@@ -233,6 +239,7 @@ function UiRoot.start(hooks: Hooks)
 		menu.layout(view)
 		fire.layout(view)
 		death.layout(view)
+		choice.layout(view)
 	end)
 
 	RunService.RenderStepped:Connect(function()
@@ -303,6 +310,27 @@ function UiRoot.chapterCard(title: string, subtitle: string)
 	end
 end
 
+-- The name of a place, when she walks into it. Never over a scene, a menu or a fight with a boss.
+function UiRoot.placeName(title: string, line: string)
+	local p = parts
+	if p and phase == "Play" and hudWanted and not p.boss.model() then
+		p.overlay.place(title, line)
+	end
+end
+
+-- Two lines to choose between. `picked` is called once, with the id; then call closeChoice.
+function UiRoot.choose(choices: { Types.TalkChoice }, picked: (string) -> ())
+	if parts and #choices > 0 then
+		parts.choice.open(choices, picked)
+	end
+end
+
+function UiRoot.closeChoice()
+	if parts then
+		parts.choice.close()
+	end
+end
+
 function UiRoot.setLetterbox(on: boolean)
 	if parts then
 		parts.overlay.letterbox(on)
@@ -326,6 +354,13 @@ end
 function UiRoot.setSkipHint(progress: number?)
 	if parts then
 		parts.overlay.skip(progress)
+	end
+end
+
+-- The small mark that says a line can be passed on with a press.
+function UiRoot.setNextHint(on: boolean)
+	if parts then
+		parts.overlay.next(on)
 	end
 end
 

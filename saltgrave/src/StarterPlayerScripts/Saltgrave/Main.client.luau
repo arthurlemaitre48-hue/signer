@@ -74,10 +74,14 @@ end)
 local sceneOk, SceneDirector = pcall(function()
 	return require(Root.Story.SceneDirector)
 end)
+local talkOk, TalkDirector = pcall(function()
+	return require(Root.Story.TalkDirector)
+end)
 for name, result in {
 	Sfx = { soundOk, Sfx :: unknown }, UiRoot = { uiOk, UiRoot :: unknown }, Ports = { portsOk, Ports :: unknown },
 	CharacterAnimator = { animOk, CharacterAnimator :: unknown }, Fx = { fxOk, Fx :: unknown },
 	PlayController = { playOk, PlayController :: unknown }, SceneDirector = { sceneOk, SceneDirector :: unknown },
+	TalkDirector = { talkOk, TalkDirector :: unknown },
 } :: { [string]: { unknown } } do
 	if not result[1] then
 		complain(name, result[2])
@@ -150,6 +154,17 @@ if playOk then
 end
 if sceneOk then
 	guard("SceneDirector", SceneDirector.start)
+end
+if talkOk then
+	guard("TalkDirector", TalkDirector.start)
+else
+	-- Without it nobody would answer, and she would stand there until the server gave up.
+	guard("talks", function()
+		local Net = require(ReplicatedStorage.Saltgrave.Net)
+		Net.event("PlayTalk").OnClientEvent:Connect(function(id: string)
+			Net.event("TalkDone"):FireServer(id)
+		end)
+	end)
 end
 if soundOk then
 	guard("ambience", Sfx.startAmbience)

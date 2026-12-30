@@ -10,13 +10,14 @@ local BossAI = require(script.Parent.BossAI)
 local Combat = require(script.Parent.Combat)
 local EnemyAI = require(script.Parent.EnemyAI)
 local Session = require(script.Parent.Session)
-local TerrainLoader = require(script.Parent.World.TerrainLoader)
+local Stage = require(script.Parent.World.Stage)
 
 Net.event("Ready").OnServerEvent:Connect(function(player: Player)
 	Session.ready(player)
 end)
 Net.event("Action").OnServerEvent:Connect(Session.action)
 Net.event("SceneDone").OnServerEvent:Connect(Session.sceneDone)
+Net.event("TalkDone").OnServerEvent:Connect(Session.talkDone)
 Net.event("Interact").OnServerEvent:Connect(Session.interact)
 Net.event("LeaveFire").OnServerEvent:Connect(function(player: Player)
 	Session.leaveFire(player)
@@ -50,8 +51,5 @@ game:BindToClose(function()
 end)
 
 -- The menu may open meanwhile. Nobody is spawned before the ground is there.
-local ok, err = pcall(TerrainLoader.load)
-if not ok then
-	warn(`[Saltgrave] terrain failed to load: {err}`)
-end
+Stage.start()
 Session.setReady()

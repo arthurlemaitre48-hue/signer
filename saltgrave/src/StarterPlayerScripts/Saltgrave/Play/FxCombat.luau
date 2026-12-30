@@ -10,6 +10,7 @@ local Moves = require(Shared.Moves)
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 
+local FxCanvas = require(script.Parent.FxCanvas)
 local FxFeel = require(script.Parent.FxFeel)
 local FxPool = require(script.Parent.FxPool)
 local Ports = require(script.Parent.Ports)
@@ -191,16 +192,32 @@ function FxCombat.update()
 		if move.radial and t < move.windup and now - s.pulse > 0.22 then
 			-- The cold draws a line in the snow first. It is fair warning.
 			s.pulse = now
-			layRing(root.Position, move.range, 1, 0)
+			if s.moveId == "CanvasEmbers" then
+				FxCanvas.ring(root.Position, move.range, false)
+			else
+				layRing(root.Position, move.range, 1, 0)
+			end
 		end
 		if not s.swung and t >= move.windup - 0.07 then
 			s.swung = true
 			local heavy = move.poise >= 26
 			Sfx.play(if heavy then "swing_heavy" else "axe_swing", root)
+			if string.find(s.moveId, "^Canvas") then
+				Sfx.play(if s.moveId == "CanvasDrag" then "chain_drag" else "chain_swing", root)
+			end
 		end
 		if not s.landed and t >= move.windup + move.active * 0.6 then
 			s.landed = true
-			if move.radial then
+			if s.moveId == "CanvasEmbers" then
+				FxCanvas.burst(model, root, move.range)
+				FxFeel.shake(0.75 * math.clamp(1 - (distanceTo(root.Position) - 20) / 80, 0, 1))
+			elseif s.moveId == "CanvasSlam" then
+				local at = root.Position + root.CFrame.LookVector * (move.range - 4)
+				local hit = FxCombat.ground(at)
+				local place = if hit then hit.Position else at
+				FxCanvas.slam(model, place)
+				FxFeel.shake(0.6 * math.clamp(1 - (distanceTo(place) - 15) / 60, 0, 1))
+			elseif move.radial then
 				task.spawn(grief, model, root, move.range)
 			elseif s.moveId == "BossSlam" then
 				local at = root.Position + root.CFrame.LookVector * (move.range - 4)
@@ -240,9 +257,9 @@ local function watch(inst: Instance)
 	end))
 	table.insert(links, model:GetAttributeChangedSignal("State"):Connect(function()
 		local state = model:GetAttribute("State")
-		if state == "Stagger" or state == "Broken" or state == "Dead" then
+		if state == "Stagger" or state == "Broken" or state == "Dead" or state == "Yield" then
 			stop(model)
-			if state ~= "Dead" then
+			if state ~= "Dead" and state ~= "Yield" then
 				Sfx.play("stagger", model.PrimaryPart)
 			end
 		end
@@ -349,6 +366,22 @@ local function struck(info: Types.HitInfo)
 		return
 	end
 
+	if victim:GetAttribute("Enemy") == "Guard" then
+		-- The living are not here to be cut down. Wool, iron, and the wind knocked out of him.
+		local last = r == "Killed" or victim:GetAttribute("State") == "Yield"
+		Sfx.play(if last then "guard_break" else "block", root)
+		FxPool.burst("Grit", at, spray, 8)
+		FxPool.burst("Powder", at, Vector3.yAxis, if last then 8 else 4)
+		if not last then
+			Ports.flinch(victim, if info.heavy then 0.75 else 0.45)
+		end
+		if dealt then
+			FxFeel.punch(0.35)
+			FxFeel.shake(0.2)
+		end
+		return
+	end
+
 	local weight = if r == "Killed" or r == "Riposte" then 1 elseif info.heavy then 0.75 else 0.45
 	Sfx.play(if weight > 0.6 then "hit_heavy" else "axe_hit", root)
 	FxPool.burst("Water", at, spray, math.floor(3 + weight * 5))
@@ -358,6 +391,9 @@ local function struck(info: Types.HitInfo)
 		if r == "Killed" then
 			FxPool.burst("Frost", at, Vector3.yAxis, 5)
 		end
+	end
+	if victim:GetAttribute("Rig") == "Canvas" then
+		FxCanvas.steam(at)
 	end
 	Ports.flinch(victim, weight)
 	if hurt then

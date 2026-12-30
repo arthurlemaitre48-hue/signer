@@ -228,7 +228,13 @@ function FireMenu.new(parent: Instance, settings: Settings.Settings, acts: Acts)
 	local passage = pages.Passage
 	local fireRows: { { id: string, button: Button.Button, note: TextLabel } } = {}
 	local passageLore = Theme.text(passage, { name = "Lore", color = C.BoneDim, face = Theme.Face.BodyItalic, wrap = true, line = 1.2 })
-	for _, id in Words.FireOrder do
+	local everyFire: { string } = {}
+	for _, chapter in Words.FireOrder do
+		for _, id in chapter do
+			table.insert(everyFire, id)
+		end
+	end
+	for _, id in everyFire do
 		local b = Button.option(passage, id, id, function()
 			ask(function()
 				return acts.travel(id)
@@ -248,13 +254,17 @@ function FireMenu.new(parent: Instance, settings: Settings.Settings, acts: Acts)
 		elseif p == "Iron" then
 			return weaponRows[1].button.root
 		elseif p == "Passage" then
-			return fireRows[1].button.root
+			for _, r in fireRows do
+				if r.button.root.Visible then
+					return r.button.root
+				end
+			end
 		end
 		return settings.first
 	end
 
 	-- Selection paths: tabs on the left, sheet on the right.
-	local statButtons, weaponButtons, fireButtons = {}, {}, {}
+	local statButtons, weaponButtons = {}, {}
 	for _, r in statRows do
 		table.insert(statButtons, r.button)
 	end
@@ -264,14 +274,29 @@ function FireMenu.new(parent: Instance, settings: Settings.Settings, acts: Acts)
 	end
 	table.insert(weaponButtons, carry)
 	table.insert(weaponButtons, work)
-	for _, r in fireRows do
-		table.insert(fireButtons, r.button)
-	end
-	for i, listOf in { statButtons, weaponButtons, fireButtons } do
+	for i, listOf in { statButtons, weaponButtons } do
 		Button.chain(listOf)
 		for _, b in listOf do
 			b.root.NextSelectionLeft = tabs[i].root
 		end
+	end
+
+	-- Another chapter, other fires. The rest are out of reach and not shown.
+	local fireStep = 96
+	local fireLeft, fireTop = 0, 0
+	local function layFires()
+		local open = Words.open()
+		local listOf: { Button.Button } = {}
+		for _, r in fireRows do
+			local at = table.find(open, r.id)
+			r.button.root.Visible = at ~= nil
+			if at then
+				r.button.root.Position = UDim2.fromOffset(fireLeft, fireTop + (at - 1) * fireStep)
+				r.button.root.NextSelectionLeft = tabs[3].root
+				table.insert(listOf, r.button)
+			end
+		end
+		Button.chain(listOf)
 	end
 
 	function goTo(next: Page)
@@ -409,6 +434,7 @@ function FireMenu.new(parent: Instance, settings: Settings.Settings, acts: Acts)
 			place.Text = if title ~= "" then title else Words.fire(fireId)
 			passageLore.Text = Words.Fires[fireId] or ""
 			opened = true
+			layFires()
 			local ch = profile and profile.character
 			if ch then
 				weapon = ch.weapon
@@ -518,8 +544,9 @@ function FireMenu.new(parent: Instance, settings: Settings.Settings, acts: Acts)
 			work.root.Position = UDim2.new(0, right, 1, plateY)
 			work.resize(half, if small then 56 else 64, if small then 25 else 30)
 
-			for i, r in fireRows do
-				r.button.root.Position = UDim2.fromOffset(pad, y0 + (i - 1) * (if small then 74 else 96))
+			fireLeft, fireTop, fireStep = pad, y0, if small then 74 else 96
+			layFires()
+			for _, r in fireRows do
 				r.button.resize(width - pad * 2, if small then 64 else 80, if small then 34 else 42)
 				r.note.TextSize = if small then 21 else 24
 			end

@@ -6,7 +6,7 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 : "${LUNE:=lune}" "${FONTS:=$here}" "${OUT:=/tmp/saltgrave_ui}"
 mkdir -p "$OUT"
-[ $# -gt 0 ] || set -- title home hardcore online oath fallen settings hud boss dead memorial fire iron passage firelit victory chapter scene
+[ $# -gt 0 ] || set -- title home hardcore online oath fallen settings hud boss dead memorial fire iron passage firelit victory chapter scene passage2 place talk choice
 for s in "$@"; do
 	"$LUNE" run "$here/stage.luau" "$root" "$OUT" 1920 1080 0 "$s"
 	"$LUNE" run "$here/stage.luau" "$root" "$OUT" 844 390 1 "$s"

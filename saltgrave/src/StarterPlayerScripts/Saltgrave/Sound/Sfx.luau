@@ -97,6 +97,26 @@ local DEFS: { [string]: Def } = {
 	slam = { near = 20, far = 180, layers = {
 		{ file = BOOM, volume = 0.45, low = 0.85, high = 0.95, length = 1.2, eq = { 8, -4, -26 } },
 		{ file = LAND, volume = 0.8, low = 0.4, high = 0.45, eq = { 8, 0, -14 } } } },
+	-- Iron links over stone: many small knocks, none of them clean.
+	chain_drag = { near = 14, far = 120, layers = {
+		{ file = STEP, volume = 0.5, low = 1.5, high = 1.6, length = 0.5, eq = { -14, 4, 5 } },
+		{ file = TICK, volume = 0.3, low = 0.8, high = 0.9, delay = 0.12, eq = { -16, 4, 4 } },
+		{ file = TICK, volume = 0.32, low = 0.95, high = 1.05, delay = 0.24, eq = { -16, 4, 4 } },
+		{ file = SWIM, volume = 0.2, low = 0.8, high = 0.9, length = 0.7, attack = 0.1, eq = { 2, 2, -10 } } } },
+	chain_swing = { near = 14, far = 110, layers = {
+		{ file = TICK, volume = 0.28, low = 1.15, high = 1.3, eq = { -18, 3, 5 } },
+		{ file = TICK, volume = 0.22, low = 1.4, high = 1.55, delay = 0.09, eq = { -18, 3, 5 } } } },
+	basket_catch = { near = 24, far = 200, layers = {
+		{ file = FALL, volume = 0.75, low = 0.7, high = 0.78, length = 1.8, attack = 0.2, eq = { 7, 0, -6 } },
+		{ file = BOOM, volume = 0.22, low = 0.5, high = 0.55, length = 1.6, attack = 0.08, eq = { 6, -8, -28 } } } },
+	ember_ring = { near = 24, far = 200, layers = {
+		{ file = BOOM, volume = 0.45, low = 0.55, high = 0.6, eq = { 8, -4, -20 } },
+		{ file = FALL, volume = 0.5, low = 0.9, high = 1, length = 1, attack = 0.05, eq = { 2, 2, -4 } } } },
+	steam = { near = 8, far = 60, layers = {
+		{ file = FALL, volume = 0.24, low = 2.6, high = 2.9, length = 0.45, attack = 0.04, eq = { -26, -2, 5 } } } },
+	gate_timber = { near = 20, far = 180, layers = {
+		{ file = GETUP, volume = 0.7, low = 0.34, high = 0.38, eq = { 6, 4, -12 } },
+		{ file = LAND, volume = 0.8, low = 0.42, high = 0.46, delay = 2.3, eq = { 9, 0, -14 } } } },
 	ui_hover = { near = 10, far = 40, layers = {
 		{ file = STEP, volume = 0.1, low = 1.25, high = 1.35, length = 0.06, eq = { -6, 0, -12 } } } },
 	ui_press = { near = 10, far = 40, layers = {

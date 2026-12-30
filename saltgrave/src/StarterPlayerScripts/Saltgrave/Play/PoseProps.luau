@@ -8,6 +8,28 @@ export type Props = {
 	destroy: () -> (),
 }
 
+-- Same numbers as HALLS in builder/blocky_halls.py.
+local HALLS: { [string]: Color3 } = {
+	Kaldvik = Color3.fromRGB(120, 82, 56),
+	Hollowness = Color3.fromRGB(106, 132, 158),
+	Ternholt = Color3.fromRGB(52, 122, 106),
+}
+
+-- Paints a guard in the colours of the hall named by the Model attribute `Hall`.
+function PoseProps.dress(model: Model)
+	local hall = model:GetAttribute("Hall")
+	local dye = if type(hall) == "string" then HALLS[hall] else nil
+	if not dye then
+		return
+	end
+	for _, d in model:GetDescendants() do
+		local f = d:GetAttribute("HallShade")
+		if type(f) == "number" and d:IsA("BasePart") then
+			d.Color = Color3.new(math.min(1, dye.R * f), math.min(1, dye.G * f), math.min(1, dye.B * f))
+		end
+	end
+end
+
 type Horn = { weld: Weld, home: BasePart, c0: CFrame, c1: CFrame, rest: CFrame }
 
 local function part(name: string, size: Vector3, shape: Enum.PartType, material: Enum.Material, parent: Instance): Part

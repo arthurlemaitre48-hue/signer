@@ -49,7 +49,7 @@ s.test("resolve: plain hit, poise, kill", function()
 	s.equal(o.result, "Killed") s.equal(o.hp, 0) s.equal(o.victimState, "Dead")
 end)
 s.test("resolve: untouchable states", function()
-	for _, state in { "Dead", "Scene", "Rest" } do
+	for _, state in { "Dead", "Scene", "Rest", "Yield" } do
 		s.equal(C.resolve(20, Moves.Heavy, defence({ state = state })), nil)
 	end
 end)
@@ -101,7 +101,7 @@ s.test("rate limit", function()
 	s.equal(n, 5) assert(RL.allow(l, "a", 0.11, 10, 5)) assert(RL.allow(l, "b", 0, 10, 5))
 end)
 s.test("AI picks real moves that can reach, and always has an answer up close", function()
-	for _, kind in { "Draugr", "Shieldman" } do
+	for _, kind in { "Draugr", "Shieldman", "Guard" } do
 		for d = 1, 20 do
 			for r = 0, 0.99, 0.09 do
 				local id = A.enemyMove(kind, d, 0, r)
@@ -125,6 +125,19 @@ s.test("AI picks real moves that can reach, and always has an answer up close", 
 			end
 		end
 	end
+end)
+
+s.test("Canvas picks real moves that can reach, and always has an answer up close", function()
+	for phase = 1, 2 do for d = 1, 30 do for angle = 0, 180, 15 do for r = 0, 0.99, 0.09 do
+		local id = A.canvasMove({ distance = d, angle = angle, phase = phase, last = "", sinceGrief = 99, forceGrief = false }, r)
+		if id then
+			assert(Moves[id].range + Moves[id].lunge >= d, `{id} at {d}`)
+			assert(phase == 2 or id ~= "CanvasEmbers")
+		end
+		if d <= 15 then assert(id) end
+		assert(Moves[A.canvasSearch(r)])
+	end end end end
+	s.equal(A.canvasMove({ distance = 99, angle = 180, phase = 2, last = "", sinceGrief = 0, forceGrief = true }, 0.5), "CanvasEmbers")
 end)
 
 -- The real thing ----------------------------------------------------------

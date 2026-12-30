@@ -42,6 +42,7 @@ local function world(markers)
 				markerPart = function(n) return parts[n] end,
 				marker = function(n) return parts[n].CFrame end,
 				enemyMarkers = function() return markers end,
+				hallOf = function() return "Ternholt" end,
 			},
 		},
 		env = env,
@@ -51,7 +52,7 @@ local function world(markers)
 	local function body(x, z, setup)
 		local attributes = {}
 		local b = { yaw = 0, dir = V.new(0, 0, 0) }
-		local model = { SetAttribute = function(_, k, v) attributes[k] = v end, GetAttribute = function(_, k) return attributes[k] end, attributes = attributes }
+		local model = { SetAttribute = function(_, k, v) attributes[k] = v end, GetAttribute = function(_, k) return attributes[k] end, FindFirstChild = function() return nil end, attributes = attributes }
 		local at = CF.new(x, 3, z)
 		local root = setmetatable({ Size = V.new(2, 2, 1), AssemblyLinearVelocity = V.new(0, 0, 0) }, {
 			__index = function(_, k)
@@ -72,13 +73,14 @@ local function world(markers)
 	end
 	spawner.enemy = function(kind, cf, killed)
 		local e = w.require("ReplicatedStorage/Saltgrave/Config").Enemies[kind]
-		return body(cf.Position.X, cf.Position.Z, { team = "Dead", kind = kind, title = e.title, boss = kind == "Hallvard", hp = e.health, stamina = kind == "Shieldman" and 70 or 0, poise = e.poise, power = e.power, killed = killed }).f
+		return body(cf.Position.X, cf.Position.Z, { team = "Dead", kind = kind, title = e.title, boss = kind == "Hallvard" or kind == "Canvas", hp = e.health, stamina = kind == "Shieldman" and 70 or 0, poise = e.poise, power = e.power, killed = killed, yields = e.yields }).f
 	end
 	spawner.despawn = function(f)
 		Combat.remove(f)
 		for i, b in bodies do if b.f == f then table.remove(bodies, i) break end end
 	end
 	spawner.layDown = function() end
+	spawner.kneel = function() end
 	w.Combat, w.bodies, w.hits, w.parts = Combat, bodies, hits, parts
 	w.EnemyAI = w.require("ServerScriptService/Saltgrave/EnemyAI")
 	w.BossAI = w.require("ServerScriptService/Saltgrave/BossAI")
@@ -218,6 +220,51 @@ s.test("a dead rower pays toll once and its body is cleared", function()
 	s.equal(#w.bodies, 1)
 end)
 
+s.test("a guard keeps the spear's length, thrusts and cuts, and yields instead of dying", function()
+	local w = world({ marker(nil, "Guard", 0, 0) })
+	local paid = {}
+	w.EnemyAI.onSlain = function(_, toll) table.insert(paid, toll) end
+	local p = w.player(0, -20)
+	w.EnemyAI.reset()
+	local g = w.bodies[2]
+	local near, seen, frames, sum = math.huge, {}, 0, 0
+	w.run(40, function()
+		if g.f.state == "Attack" then seen[g.f.moveId] = true end
+		if #w.hits > 0 then
+			frames += 1
+			sum += w.Steering.distance(g.root.Position, p.root.Position)
+			near = math.min(near, w.Steering.distance(g.root.Position, p.root.Position))
+		end
+	end)
+	assert(seen.GuardThrust and seen.GuardCut, `thrust {seen.GuardThrust} cut {seen.GuardCut} hits {#w.hits} at {sum / frames}`) assert(#w.hits >= 4, #w.hits)
+	assert(sum / frames > 6.5 and near > 3, `stood at {sum / frames}, nearest {near}`)
+	print(`    guard: {#w.hits} hits in 40 s, {math.floor(sum / frames * 10) / 10} studs away on average`)
+	w.Combat.startMove(g.f, "GuardThrust", 1, true)
+	local before = #w.hits
+	p.power = 1e5
+	p.root.CFrame = w.env.CFrame.lookAt(p.root.Position, g.root.Position)
+	g.root.CFrame = w.env.CFrame.new(p.root.Position + p.root.CFrame.LookVector * 6)
+	w.Combat.request(p, "Heavy", 1)
+	w.run(1)
+	s.equal(g.f.state, "Yield") s.equal(g.f.hp, 0) s.equal(g.f.model.attributes.Blocking, false) s.equal(#paid, 1) s.equal(paid[1], 60)
+	for _, h in w.hits do assert(h.result ~= "Killed", "nobody is killed") end
+	before = #w.hits
+	for i = 1, 6 do w.Combat.request(p, "Light", i) w.run(1.2) end
+	w.Combat.kill(g.f, "again")
+	s.equal(#w.hits, before, "no blow to or from them") s.equal(#paid, 1) s.equal(g.f.state, "Yield")
+	w.run(20)
+	s.equal(#w.bodies, 2, "still kneeling")
+	w.EnemyAI.reset()
+	s.equal(w.bodies[2].f.state, "Idle") s.equal(w.bodies[2].f.hp, 120)
+end)
+s.test("a guard the sea takes comes home alive", function()
+	local w = world({ marker(nil, "Guard", 0, 0) })
+	w.EnemyAI.reset()
+	w.bodies[1].root.CFrame = w.env.CFrame.new(40, -9, 0)
+	w.run(0.2)
+	assert(w.bodies[1].f.alive and w.bodies[1].root.Position.Magnitude < 5)
+end)
+
 local function bossWorld()
 	local w = world({})
 	local CF, V = w.env.CFrame, w.env.Vector3
@@ -270,5 +317,73 @@ s.test("Hallvard: death opens the gate and is told once; reset makes him whole",
 	s.equal(told, 1) s.equal(w.parts.BossGate.CanCollide, false) assert(not w.BossAI.waiting() and not w.BossAI.engaged())
 	w.run(14)
 	s.equal(#w.bodies, 1)
+end)
+
+local function canvasWorld(x, z)
+	local w = bossWorld()
+	local p = w.player(x, z)
+	w.BossAI.reset("Canvas") w.BossAI.engage()
+	return w, p, w.bodies[2]
+end
+s.test("Canvas: a quiet player is lost after two seconds and he searches; a loud one is found", function()
+	local w, p, b = canvasWorld(-24, 0)
+	w.run(1.5)
+	s.equal(b.f.model.attributes.Searching, nil, "he heard the gate")
+	w.run(3)
+	s.equal(b.f.model.attributes.Searching, true)
+	-- walking is quiet
+	p.root.AssemblyLinearVelocity = w.env.Vector3.new(11, 0, 0)
+	w.run(2)
+	s.equal(b.f.model.attributes.Searching, true)
+	for _, act in { "Light", "Dodge", "Drink", "Run" } do
+		p.root.AssemblyLinearVelocity = w.env.Vector3.new(0, 0, 0)
+		p.stamina, p.drinks = 90, 3
+		w.run(6)
+		s.equal(b.f.model.attributes.Searching, true, "quiet before " .. act)
+		if act == "Run" then p.root.AssemblyLinearVelocity = w.env.Vector3.new(19, 0, 0) else w.Combat.request(p, act, 1) end
+		local found = false
+		w.run(2.5, function() found = found or b.f.model.attributes.Searching == false end)
+		assert(found, act .. " was not heard")
+	end
+end)
+s.test("Canvas: he turns to where the sound was, not to where they went", function()
+	local w, p, b = canvasWorld(-20, 0)
+	w.run(8)
+	b.root.CFrame = w.env.CFrame.new(0, 3, 0)
+	p.root.CFrame = w.env.CFrame.new(0, 3, 18)
+	w.Combat.request(p, "Dodge", 1)
+	w.run(0.1)
+	p.root.CFrame = w.env.CFrame.new(18, 3, 0)
+	w.run(1.7)
+	local look = b.root.CFrame.LookVector
+	assert(look.Z > 0.6, `looks along {look}`)
+end)
+s.test("Canvas: fights in two phases, searches without wandering off, and the sealed gate holds", function()
+	local w, p, b = canvasWorld(-20, 0)
+	local seen, far, n = {}, 0, 0
+	local function watch()
+		n += 1
+		if b.f.state == "Attack" then seen[b.f.moveId] = true end
+		far = math.max(far, b.root.Position.Magnitude)
+	end
+	local function loud() watch() if n % 45 == 0 then p.stamina = 90 w.Combat.request(p, "Light", n) end end
+	w.run(60, loud)
+	assert(seen.CanvasSwing and seen.CanvasBack and seen.CanvasSlam and not seen.CanvasEmbers, "phase one moves")
+	print(`    Canvas, loud player: {#w.hits} blows landed a minute`)
+	b.f.hp = 480
+	w.run(5, loud)
+	s.equal(b.f.model.attributes.Phase, 2) s.equal(b.f.model.attributes.Burning, true) assert(seen.CanvasEmbers, "embers open phase two")
+	local before = #w.hits
+	w.run(60, watch)
+	print(`    Canvas, silent player: {#w.hits - before} blows landed a minute`)
+	assert(far < 45, `went {far}`) assert(seen.CanvasDrag)
+	local told = nil
+	w.BossAI.onSlain = function(kind) told = kind end
+	w.Combat.kill(b.f, "x")
+	s.equal(told, "Canvas") s.equal(w.parts.BossGate.CanCollide, false)
+	w.BossAI.remove() w.BossAI.seal(true)
+	s.equal(w.parts.BossGate.CanCollide, true)
+	w.BossAI.seal(false)
+	s.equal(w.parts.BossGate.CanCollide, false) s.equal(w.parts.BossGate.Transparency, 1)
 end)
 s.done()

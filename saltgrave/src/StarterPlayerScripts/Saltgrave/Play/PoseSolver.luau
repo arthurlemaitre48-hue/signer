@@ -30,9 +30,11 @@ PoseSolver.Channels = {
 	Off = 41, -- 0..1 left hand holds the haft
 	Tumble = 42, -- whole body roll, degrees
 	Spin = 43, -- 0..1 how far the body turns to face the roll
+	Taut = 44, -- 0..1 a chain weapon is flung out along its shaft; 0 lets it hang
+	Lay = 45, -- 0..1 the weapon lies on the ground in front instead of in the hand
 }
-PoseSolver.Size = 43
-local SIZE = 43
+PoseSolver.Size = 45
+local SIZE = 45
 
 -- Which channels stay with the legs when the upper body does something else.
 local lower = table.create(SIZE, 0)
@@ -160,7 +162,7 @@ function PoseSolver.solve(p: Pose, d: Dims, out: { [string]: CFrame }, dirX: num
 	-- Iron does not go through the shore. A tip that would sink is laid on the ground by the wrist.
 	local arm = CFrame.new(d.shoulderR) * rs * CFrame.new(0, -d.upperArm, 0) * re * CFrame.new(0, -d.foreArm, 0)
 	local reach = d.tip
-	if reach and math.abs(p[42]) < 1 then
+	if reach and math.abs(p[42]) < 1 and p[45] < 0.5 then
 		local chest = pelvis * CFrame.new(d.waistAt) * waist
 		local hand = chest * arm * rw * CFrame.new(d.gripR)
 		local line = hand:VectorToWorldSpace(reach)
@@ -239,6 +241,153 @@ function PoseSolver.solve(p: Pose, d: Dims, out: { [string]: CFrame }, dirX: num
 	out.Root, out.Waist, out.Neck = root, waist, neck
 	out.RightShoulder, out.RightElbow, out.RightWrist = rs, re, rw
 	out.LeftShoulder, out.LeftElbow, out.LeftWrist = ls, le, lw
+	if p[45] > 0.001 then
+		-- Laid across the ground in front of the knee. It stays there while the hand goes back.
+		local held = PoseSolver.grip(out, d)
+		local laid = CFrame.new(1.0 * d.k, d.ground + 0.1 * d.k, -1.75 * d.k) * CFrame.Angles(0, rad(66), 0)
+		out.WeaponGrip = held:Inverse() * held:Lerp(laid, p[45])
+	else
+		out.WeaponGrip = CFrame.identity
+	end
+end
+
+-- Where the weapon's grip is in HumanoidRootPart space, for joints solved above. The hand's own place, not a laid weapon's.
+function PoseSolver.grip(out: { [string]: CFrame }, d: Dims): CFrame
+	return CFrame.new(d.rootAt) * out.Root * CFrame.new(d.waistAt) * out.Waist * CFrame.new(d.shoulderR) * out.RightShoulder
+		* CFrame.new(0, -d.upperArm, 0) * out.RightElbow * CFrame.new(0, -d.foreArm, 0) * out.RightWrist * CFrame.new(d.gripR)
+end
+
+------------------------------------------------------------------ chain
+-- A weight on a chain: a few points in world space with gravity, a floor and fixed distances.
+-- It trails and swings by itself; Taut pulls it out along the shaft when a blow is meant to land.
+export type Chain = {
+	k: number,
+	root: Vector3, -- chain's first joint, from the weapon grip
+	lengths: { number }, -- joint to joint; the last one is the basket down to its foot
+	at: { Vector3 },
+	speed: { Vector3 },
+	hand: Vector3, -- first joint last time
+	dir: Vector3, -- shaft direction last time
+	still: boolean, -- not placed yet
+}
+
+-- Distances from joint to joint, given Chain1.. as { c0, c1 } positions along -Z. The basket's foot is half as far again as its joint.
+function PoseSolver.chainLengths(joint: (n: number) -> { c0: Vector3, c1: Vector3 }?): { number }
+	local lengths: { number } = {}
+	local n = 1
+	local this = joint(n)
+	while this do
+		local after = joint(n + 1)
+		lengths[n] = if after then this.c1.Z - after.c0.Z else this.c1.Z * 1.45
+		n += 1
+		this = after
+	end
+	return lengths
+end
+
+local STEP = 1 / 120
+local GRAVITY = 130
+local PULL = 46 -- how hard Taut holds the line, 1/s
+
+function PoseSolver.newChain(k: number, root: Vector3, lengths: { number }): Chain
+	return { k = k, root = root, lengths = lengths, at = {}, speed = {}, hand = Vector3.zero, dir = Vector3.new(0, 0, -1), still = true }
+end
+
+-- `grip` and `body` (the HumanoidRootPart) in world space, `floor` the ground height there. Writes Chain1..n.
+function PoseSolver.chain(c: Chain, grip: CFrame, body: Vector3, floor: number, taut: number, dt: number, out: { [string]: CFrame })
+	local k, n = c.k, #c.lengths
+	local hand, dir = grip * c.root, grip.LookVector
+	if c.still or (hand - c.hand).Magnitude > 12 * k or dt > 0.4 then
+		-- Hangs straight down, and what is too long lies on the ground ahead.
+		c.still = false
+		local reach = 0
+		local flat = Vector3.new(dir.X, 0, dir.Z)
+		flat = if flat.Magnitude > 0.05 then flat.Unit else Vector3.new(0, 0, -1)
+		local down = math.max(0.3 * k, hand.Y - floor - 0.4 * k)
+		for i, len in c.lengths do
+			reach += len
+			c.at[i] = hand + Vector3.new(0, -math.min(reach, down), 0) + flat * math.max(0, reach - down)
+			c.speed[i] = Vector3.zero
+		end
+		c.hand, c.dir = hand, dir
+	end
+	local steps = math.clamp(math.ceil(dt / STEP), 1, 24)
+	local h = math.min(dt, 24 * STEP) / steps
+	local h0, d0 = c.hand, c.dir
+	if h > 1e-6 then
+		for s = 1, steps do
+			local u = s / steps
+			local from = h0:Lerp(hand, u)
+			local line = d0:Lerp(dir, u)
+			line = if line.Magnitude > 0.01 then line.Unit else dir
+			local before = table.clone(c.at)
+			local reach = 0
+			for i, len in c.lengths do
+				reach += len
+				local v = c.speed[i] + Vector3.new(0, -GRAVITY * k * 0.7 * (1 - taut) * h, 0)
+				v += (from + line * reach - c.at[i]) * (PULL * PULL * taut * h)
+				v *= math.exp(-(1.1 + PULL * 1.1 * taut) * h)
+				c.at[i] += v * h
+			end
+			for _ = 1, 6 do
+				local above, weight = from, 0 -- the hand does not give way
+				for i, len in c.lengths do
+					local mine = if i == n then 0.12 else 1 -- the iron basket is far heavier than a link
+					local gap = c.at[i] - above
+					local dist = math.max(1e-4, gap.Magnitude)
+					local fix = gap * ((dist - len) / dist / (mine + weight))
+					c.at[i] -= fix * mine
+					if i > 1 then
+						c.at[i - 1] += fix * weight
+					end
+					above, weight = c.at[i], mine
+				end
+				for i in c.lengths do
+					local q = c.at[i]
+					local low = floor + (if i >= n - 1 then 0.36 else 0.08) * k
+					if q.Y < low then
+						q = Vector3.new(q.X, low, q.Z)
+					end
+					-- Round the legs, not through them.
+					local dx, dz = q.X - body.X, q.Z - body.Z
+					local away = sqrt(dx * dx + dz * dz)
+					local room = (if i >= n - 1 then 1.45 else 0.9) * k
+					if i > 1 and away < room and away > 1e-3 and q.Y < body.Y + 1.2 * k then
+						q = Vector3.new(body.X + dx / away * room, q.Y, body.Z + dz / away * room)
+					end
+					c.at[i] = q
+				end
+			end
+			-- Last word to the links: no gaps.
+			local above = from
+			for i, len in c.lengths do
+				local gap = c.at[i] - above
+				c.at[i] = above + (if gap.Magnitude > 1e-4 then gap.Unit else line) * len
+				above = c.at[i]
+				local v = (c.at[i] - before[i]) / h
+				if c.at[i].Y < floor + 0.45 * k then
+					v *= math.exp(-5 * h) -- iron dragging over stones
+				end
+				local most = 90 * k
+				c.speed[i] = if v.Magnitude > most then v.Unit * most else v
+			end
+		end
+	end
+	c.hand, c.dir = hand, dir
+	local frame = grip.Rotation
+	local above = hand
+	for i = 1, n do
+		local back = -(c.at[i] - above).Unit
+		above = c.at[i]
+		local y = frame.YVector - back * frame.YVector:Dot(back)
+		if y.Magnitude < 0.05 then
+			y = frame.ZVector - back * frame.ZVector:Dot(back)
+		end
+		y = y.Unit
+		local turned = basis(y:Cross(back), y)
+		out["Chain" .. i] = frame:Inverse() * turned
+		frame = turned
+	end
 end
 
 -- The cloak lies on the back and hangs straight below the hips. `blow` lifts it behind

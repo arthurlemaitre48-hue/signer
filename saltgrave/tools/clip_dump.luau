@@ -13,7 +13,13 @@ end
 local result = {}
 for i, w in input.wanted do
 	local rig = rigs[w.rig]
-	local joints = lib.pose(rig, w.rig, w.clip, w.t, w)
+	local name = w.rig:match("^%a+") -- Guard_Hollowness is a Guard
+	local joints
+	if rig.lengths then
+		joints = lib.live(rig, name, w.clip, w.t, w.times)
+	else
+		joints = lib.pose(rig, name, w.clip, w.t, w)
+	end
 	local row = {}
 	for n, cf in joints do
 		row[n] = { cf:GetComponents() }

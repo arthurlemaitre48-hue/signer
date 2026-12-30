@@ -218,7 +218,7 @@ local player = make("Player")
 playerGui.Parent = player
 local guiService = make("GuiService")
 rawget(guiService, "__p").TopbarInset = roblox.Rect.new(if TOUCH then 118 else 108, 0, W - 12, if TOUCH then 48 else 58)
-local input = make("UserInputService", { PreferredInput = if TOUCH then "Touch" else "KeyboardAndMouse" })
+local input = make("UserInputService", { GetFocusedTextBox = function() end, PreferredInput = if TOUCH then "Touch" else "KeyboardAndMouse" })
 local run = make("RunService")
 local services = {
 	GuiService = guiService,
@@ -305,6 +305,7 @@ local function node(path)
 end
 local SHARED = ROOT .. "/src/ReplicatedStorage"
 services.ReplicatedStorage = node(SHARED)
+local workspaceMock = make("Workspace")
 local gameMock = {
 	GetService = function(_, name)
 		return services[name] or error("no service " .. name)
@@ -324,7 +325,7 @@ local function load(n)
 			cache[path] = { event = remote, fn = remote }
 		else
 			local env = {
-				script = n, game = gameMock, require = load, task = task, Instance = { new = make }, Enum = enums, Vector2 = vector2,
+				script = n, game = gameMock, workspace = workspaceMock, require = load, task = task, Instance = { new = make }, Enum = enums, Vector2 = vector2,
 				typeof = function(v)
 					return if type(v) == "table" and rawget(v, "__c") then "Instance" else typeof(v)
 				end,
@@ -629,6 +630,45 @@ local SCENES = {
 		fire("Boss", nil, "")
 		advance(2.5)
 	end,
+	passage2 = function()
+		workspaceMock:SetAttribute("Chapter", 2)
+		local v = view()
+		v.character.fires = { "Landing", "Netmakers", "Shipgrave", "AudsFarm", "Kaldvik", "Ternholt" }
+		play(v)
+		fire("Phase", "Fire", { fireId = "Kaldvik", title = "Kaldvik" })
+		advance(1)
+		click("SaltgraveScreens/Fire/Side/Passage")
+		advance(1)
+		hover("SaltgraveScreens/Fire/Sheet/Passage/AudsFarm")
+		advance(1)
+	end,
+	place = function()
+		play()
+		local at = load(node(SHARED .. "/Saltgrave/Content/Strings")).Places.Hollowness
+		root.placeName(at.title, at.line)
+		advance(3)
+	end,
+	talk = function()
+		root.setHudVisible(false)
+		root.setLetterbox(true)
+		local talk = load(node(SHARED .. "/Saltgrave/Content/Talks")).get("Thyra", {}, 1)
+		local longest = talk.lines[1]
+		for _, l in talk.lines do
+			longest = if #l.text > #longest.text then l else longest
+		end
+		root.subtitle(longest.speaker, longest.text)
+		root.setNextHint(true)
+		advance(1.5)
+	end,
+	choice = function()
+		root.setHudVisible(false)
+		root.setLetterbox(true)
+		local talk = load(node(SHARED .. "/Saltgrave/Content/Talks")).get("Orm", {}, 1)
+		root.choose(talk.choices, function() end)
+		advance(1.5)
+		hover("SaltgraveStory/Choice/Board/carry")
+		advance(0.6)
+	end,
 	chapter = function()
 		root.setHudVisible(false)
 		root.setLetterbox(true)
@@ -701,6 +741,41 @@ SCENES.flow = function()
 	click("SaltgraveScreens/Fire/SettingsPage/Settings/Back")
 	advance(1)
 	assert(#playerGui:GetChildren() < 20, "screens are piling up")
+	-- The choice answers once, and not to a press that belonged to the line before.
+	local said = {}
+	local talk = load(node(SHARED .. "/Saltgrave/Content/Talks")).get("Asgrim", {}, 1)
+	local function key(name)
+		input.InputBegan:Fire({ UserInputType = E.UserInputType.Keyboard, KeyCode = E.KeyCode[name] }, false)
+	end
+	local function ask()
+		root.choose(talk.choices, function(id)
+			table.insert(said, id)
+			root.closeChoice()
+		end)
+	end
+	ask()
+	key("One")
+	advance(1)
+	assert(#said == 0, "a press from the line before chose")
+	key("E")
+	assert(#said == 0, "E chose with nothing marked")
+	key("S")
+	key("S")
+	key("E")
+	key("E")
+	assert(#said == 1 and said[1] == "carry", "S S E should carry, once")
+	advance(1)
+	assert(not find("SaltgraveStory/Choice").Visible, "the choice stayed")
+	ask()
+	advance(1)
+	click("SaltgraveStory/Choice/Board/keep")
+	assert(#said == 2 and said[2] == "keep", "a click should keep")
+	ask()
+	advance(1)
+	fire("Phase", "Dead", {})
+	advance(1)
+	key("Two")
+	assert(#said == 2, "the dead do not choose")
 	print("flow ok")
 end
 

@@ -7,13 +7,14 @@ local AssetIds: { [string]: string } = require(ReplicatedStorage.Saltgrave.Asset
 
 local FxPool = {}
 
-export type Burst = "Grit" | "Water" | "Drops" | "Iron" | "Flash" | "Frost" | "Shards" | "Powder" | "Splash"
+export type Burst = "Grit" | "Water" | "Drops" | "Iron" | "Flash" | "Frost" | "Shards" | "Powder" | "Splash" | "Embers" | "Steam"
 
 local function texture(key: string, file: string): string
 	return AssetIds["tex/" .. key] or ("rbxasset://textures/particles/" .. file)
 end
 
 FxPool.Smoke = texture("particle_smoke", "smoke_main.dds")
+FxPool.Flame = texture("particle_fire", "fire_main.dds")
 FxPool.Speck = texture("particle_snow", "SquareParticle.png")
 FxPool.Glint = texture("particle_glint", "sparkles_main.dds")
 
@@ -133,6 +134,22 @@ local function shape(kind: Burst, e: ParticleEmitter)
 		e.Lifetime, e.Speed, e.Drag = NumberRange.new(0.3, 0.7), NumberRange.new(1, 3), 3
 		e.SpreadAngle, e.Acceleration = Vector2.new(60, 60), Vector3.new(0, -3, 0)
 		e.LightInfluence, e.WindAffectsDrag = 1, true
+	elseif kind == "Embers" then
+		e.Texture = FxPool.Speck
+		e.Color = ColorSequence.new(Color3.fromRGB(255, 176, 98), Color3.fromRGB(150, 48, 22))
+		e.Size = seq({ { 0, 0.1 }, { 0.7, 0.06 }, { 1, 0 } })
+		e.Transparency = seq({ { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } })
+		e.Lifetime, e.Speed, e.Drag = NumberRange.new(0.5, 1.4), NumberRange.new(4, 13), 1.6
+		e.SpreadAngle, e.Acceleration = Vector2.new(34, 34), Vector3.new(0, -5, 0)
+		e.LightEmission, e.LightInfluence, e.Brightness, e.WindAffectsDrag = 1, 0, 2.5, true
+	elseif kind == "Steam" then
+		e.Texture = FxPool.Smoke
+		e.Color = ColorSequence.new(Color3.fromRGB(214, 220, 224))
+		e.Size = seq({ { 0, 0.4 }, { 1, 2.4 } })
+		e.Transparency = seq({ { 0, 0.62 }, { 0.3, 0.74 }, { 1, 1 } })
+		e.Lifetime, e.Speed, e.Drag = NumberRange.new(0.7, 1.3), NumberRange.new(2, 5), 2
+		e.SpreadAngle, e.Acceleration = Vector2.new(26, 26), Vector3.new(0, 2.5, 0)
+		e.RotSpeed, e.LightInfluence, e.WindAffectsDrag = NumberRange.new(-20, 20), 1, true
 	else
 		e.Texture = FxPool.Smoke
 		e.Color = ColorSequence.new(Color3.fromRGB(176, 188, 194))

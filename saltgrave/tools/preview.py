@@ -4,6 +4,7 @@
     python3 tools/preview.py Spawn MenuCamera           # marker shots
     python3 tools/preview.py top --eye 0,300,-60 --target 0,0,0 --fov 60
     python3 tools/preview.py --all --out /tmp/shots
+    python3 tools/preview.py --world halls --all        # chapter two
 
 From Python:
     from tools.preview import render
@@ -23,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from builder import lighting, terrain  # noqa: E402
+from builder import halls_land, lighting, terrain  # noqa: E402
 from builder.rbxlx import CF, is_a  # noqa: E402
 
 THREE = ROOT / ".cache/three/node_modules/three/build"
@@ -74,6 +75,10 @@ def collect(insts):
             for k in range(5):
                 q = c.point(((k / 4 - 0.5) * sx * 0.8, 1, ((k * 7 % 5) / 4 - 0.5) * sz * 0.8))
                 glows.append(dict(p=q, c=(200, 208, 218), o=0.12, w=26, h=9, add=0))
+        elif i.cls == "ParticleEmitter" and host and i.name == "Smoke" and g("Lifetime", (0, 0))[1] > 8:  # house smoke, leaning with the wind
+            x, y, z = host["CFrame"].p
+            for k in range(9):
+                glows.append(dict(p=(x + k * k * 0.22, y + k * 3.4, z + k * k * 0.1), c=(150, 154, 162), o=0.5 * (1 - k / 9.5), w=g("Size")[-1][1] * (0.3 + k * 0.1), h=g("Size")[-1][1] * (0.42 + k * 0.1), add=0))
         elif i.cls == "Beam":
             beams.append(i)
         for k in i.children:
@@ -94,7 +99,9 @@ def collect(insts):
 
 
 def render(insts, shots, out_dir, terrain_on=None, size=(1280, 720), **kw) -> list[Path]:
-    """Write one PNG per shot, named after shot['name']. terrain defaults to on when a World is given."""
+    """Write one PNG per shot, named after shot['name']. terrain defaults to on when a World is given.
+
+    land="halls" draws chapter two's terrain. A shot with indoor=True loses most of the sky light, as under a real roof."""
     ensure_three()
     out_dir = Path(out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -104,9 +111,10 @@ def render(insts, shots, out_dir, terrain_on=None, size=(1280, 720), **kw) -> li
     scene, markers = collect(insts)
     scene.update(size=size, sun=lighting.SUN if on else (0.5, 0.6, -0.65), studio=not on)
     if on:
-        h, m = terrain.maps()
+        halls = kw.get("land") == "halls"
+        h, m = (halls_land if halls else terrain).maps()
         scene["terrain"] = dict(n=terrain.N, cell=terrain.CELL, x0=-terrain.HALF + terrain.CELL / 2, h=[round(float(v), 3) for v in h.ravel()],
-                                m=[int(v) for v in m.ravel()], colors=[c for _, c in terrain.MATERIALS])
+                                m=[int(v) for v in m.ravel()], colors=[c for _, c in (halls_land if halls else terrain).MATERIALS])
     jobs = []
     for s in shots:
         s = dict(s)
@@ -127,6 +135,9 @@ def render(insts, shots, out_dir, terrain_on=None, size=(1280, 720), **kw) -> li
                 body, kind = files[self.path][0].read_bytes(), files[self.path][1]
             else:
                 return self.send_error(404)
+            if self.path == "/":  # sky light is weaker indoors
+                body = body.replace(b"S.add(new T.HemisphereLight(0xb6c8e2, 0x6b6660, 1.5));", b"const hemi=new T.HemisphereLight(0xb6c8e2, 0x6b6660, 1.5); S.add(hemi);")
+                body = body.replace(b"R.render(S,cam); return true;", b"hemi.intensity=s.indoor?.4:1.5; R.toneMappingExposure=s.indoor?1.25:1; R.render(S,cam); return true;")
             self.send_response(200)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
@@ -158,20 +169,25 @@ def main():
     ap.add_argument("--fov", type=float, default=60)
     ap.add_argument("--span", type=float)
     ap.add_argument("--all", action="store_true", help="every camera marker")
+    ap.add_argument("--world", choices=("shore", "halls"), default="shore")
+    ap.add_argument("--indoor", action="store_true")
     ap.add_argument("--out", default=str(ROOT / ".cache/preview"))
     ap.add_argument("--size", default="1280x720")
     a = ap.parse_args()
-    from builder import world
+    from builder import halls, world
+    world = halls if a.world == "halls" else world
     w = world.build()
     vec = lambda t: tuple(float(v) for v in t.split(","))
     if a.eye:
         shots = [dict(name=(a.names or ["shot"])[0], eye=vec(a.eye), target=vec(a.target), fov=a.fov)]
     else:
-        names = a.names or (world.CAMERAS if a.all else ["MenuCamera"])
+        names = a.names or (world.CAMERAS if a.all else [world.CAMERAS[0]])
         shots = [dict(marker=n, fov=a.fov) for n in names]
     if a.span:
         shots = [dict(s, span=a.span) for s in shots]
-    for p in render([w], shots, a.out, size=tuple(int(v) for v in a.size.split("x"))):
+    hall_cams = ("TalkCam_Asgrim", "TalkCam_Thyra", "TalkCam_Orm")
+    shots = [dict(s, indoor=a.indoor or s.get("marker") in hall_cams) for s in shots]
+    for p in render([w], shots, a.out, land=a.world, size=tuple(int(v) for v in a.size.split("x"))):
         print(p)
 
 

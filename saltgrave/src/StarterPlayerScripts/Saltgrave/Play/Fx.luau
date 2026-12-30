@@ -2,6 +2,7 @@
 -- The front door to everything that is only seen. Each part runs on its own; a broken one is put out.
 local RunService = game:GetService("RunService")
 
+local FxCanvas = require(script.Parent.FxCanvas)
 local FxCombat = require(script.Parent.FxCombat)
 local FxFeel = require(script.Parent.FxFeel)
 local FxGate = require(script.Parent.FxGate)
@@ -29,6 +30,7 @@ local PARTS: { Part } = {
 		FxCombat.update()
 		FxCombat.lights(dt)
 	end },
+	{ name = "canvas", step = FxCanvas.update },
 	{ name = "gate", begin = FxGate.start, step = FxGate.update },
 	{ name = "light", begin = FxLight.start, step = FxLight.update },
 	{ name = "weather", begin = FxWeather.start, step = function()

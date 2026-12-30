@@ -26,6 +26,11 @@ local STYLES: { [string]: Style } = {
 	Narrator = { voice = "1", pitch = -2, speed = 0.88 },
 	Ylva = { voice = "2", pitch = -3, speed = 0.88 },
 	Hallvard = { voice = "7", pitch = -6, speed = 0.78 },
+	Asgrim = { voice = "5", pitch = -3, speed = 0.82 },
+	Thyra = { voice = "4", pitch = -2, speed = 0.86 },
+	Orm = { voice = "3", pitch = -1, speed = 0.95 },
+	Aud = { voice = "6", pitch = -1, speed = 0.9 },
+	Signe = { voice = "4", pitch = 0, speed = 0.92 },
 	Rower = { voice = "3", pitch = -5, speed = 0.75 },
 	["Shield-Rower"] = { voice = "5", pitch = -7, speed = 0.75 },
 }

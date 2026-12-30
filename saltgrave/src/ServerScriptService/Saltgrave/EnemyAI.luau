@@ -1,8 +1,9 @@
 --!strict
--- Rowers and shield-rowers. They guard the shore; at most two strike at once.
+-- Rowers, shield-rowers and the living guards of the halls. At most two strike at once.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Saltgrave.Config)
 local AiRules = require(script.Parent.AiRules)
+local Bosses = require(script.Parent.Bosses)
 local Combat = require(script.Parent.Combat)
 local Spawner = require(script.Parent.Spawner)
 local Steering = require(script.Parent.Steering)
@@ -53,7 +54,7 @@ local function tokensHeld(): number
 	return n
 end
 
-local function spawnAt(kind: string, home: CFrame)
+local function spawnAt(kind: string, home: CFrame, hall: string?)
 	local made: Mind? = nil
 	local fighter = Spawner.enemy(kind, home, function(_cause)
 		local mind = made
@@ -61,11 +62,15 @@ local function spawnAt(kind: string, home: CFrame)
 			return
 		end
 		mind.token = false
-		mind.corpseUntil = Combat.now() + CORPSE_SECONDS
-		Spawner.layDown(mind.f)
+		if mind.f.yields then
+			Spawner.kneel(mind.f) -- and stays until the next reset
+		else
+			mind.corpseUntil = Combat.now() + CORPSE_SECONDS
+			Spawner.layDown(mind.f)
+		end
 		local by = mind.f.lastHurtBy
 		EnemyAI.onSlain(kind, Config.Enemies[kind].toll, if by then by.player else nil)
-	end)
+	end, hall)
 	local now = Combat.now()
 	local mind = {
 		f = fighter, mover = Steering.new(fighter), kind = kind, home = fighter.root.CFrame,
@@ -85,13 +90,11 @@ function EnemyAI.clear()
 	table.clear(minds)
 end
 
--- Everyone back on their feet, at their posts.
-function EnemyAI.reset()
-	EnemyAI.clear()
-	for _, marker in WorldMap.enemyMarkers() do
+local function post(markers: { BasePart })
+	for _, marker in markers do
 		local kind = marker:GetAttribute("Kind")
-		if type(kind) == "string" and Config.Enemies[kind] and kind ~= "Hallvard" then
-			local ok, err = pcall(spawnAt, kind, marker.CFrame)
+		if type(kind) == "string" and Config.Enemies[kind] and not Bosses.List[kind] then
+			local ok, err = pcall(spawnAt, kind, marker.CFrame, if Config.Enemies[kind].yields then WorldMap.hallOf(marker) else nil)
 			if not ok then
 				warn(`[Saltgrave] {marker.Name}: {err}`)
 			end
@@ -99,6 +102,23 @@ function EnemyAI.reset()
 			warn(`[Saltgrave] {marker.Name} has no usable Kind`)
 		end
 	end
+end
+
+-- Everyone back on their feet, at their posts. halls: roads with extra guards.
+function EnemyAI.reset(halls: { string }?)
+	EnemyAI.clear()
+	post(WorldMap.enemyMarkers(halls))
+end
+
+-- The two who come out when a shame has been carried on.
+function EnemyAI.reinforce(hall: string)
+	local extra: { BasePart } = {}
+	for _, marker in WorldMap.enemyMarkers({ hall }) do
+		if marker.Name:match("^Extra_") then
+			table.insert(extra, marker)
+		end
+	end
+	post(extra)
 end
 
 local function huntable(t: Combat.Fighter): boolean
@@ -204,13 +224,13 @@ local function moveHunt(m: Mind, t: Combat.Fighter, dt: number)
 	local unit = if away.Magnitude > 0.1 then away.Unit else Vector3.new(0, 0, 1)
 	local ready = now >= m.nextAttack and tokensHeld() < MAX_ATTACKERS
 
-	if now < m.backUntil and distance < 11 then
+	if now < m.backUntil and distance < AiRules.ring(m.kind, false) + 1.5 then
 		Steering.walk(m.mover, unit + Steering.separation(m.mover), e.speed * 0.6)
 		Steering.face(m.mover, there, TURN, dt)
 		return
 	end
 	-- Step in to strike, otherwise keep a wary ring.
-	local ring = if ready then 5 else 9.5
+	local ring = AiRules.ring(m.kind, ready)
 	if distance > ring + 1.5 then
 		local pace = if distance > 18 then e.speed * 1.15 else e.speed
 		Steering.go(m.mover, there, if m.f.state == "Block" then e.speed * 0.5 else pace, dt, TURN, if distance < 16 then there else nil)
@@ -273,7 +293,13 @@ local function step(m: Mind, dt: number)
 	local now = Combat.now()
 	local f = m.f
 	if f.root.Position.Y < -6 then
-		Combat.kill(f, "the sea")
+		if f.yields then
+			f.root.AssemblyLinearVelocity = Vector3.zero
+			f.root.CFrame = m.home
+			goHome(m)
+		else
+			Combat.kill(f, "the sea")
+		end
 		return
 	end
 	answerBlow(m)

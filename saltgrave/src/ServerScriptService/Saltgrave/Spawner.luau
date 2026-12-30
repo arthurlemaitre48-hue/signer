@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local Config = require(ReplicatedStorage.Saltgrave.Config)
 local Types = require(ReplicatedStorage.Saltgrave.Types)
+local Bosses = require(script.Parent.Bosses)
 local Combat = require(script.Parent.Combat)
 local WorldMap = require(script.Parent.WorldMap)
 
@@ -112,7 +113,8 @@ function Spawner.player(player: Player, c: Types.Character, at: CFrame, killed: 
 	return fighter
 end
 
-function Spawner.enemy(kind: string, at: CFrame, killed: (cause: string) -> ()): Combat.Fighter
+-- hall: whose colours a guard wears.
+function Spawner.enemy(kind: string, at: CFrame, killed: (cause: string) -> (), hall: string?): Combat.Fighter
 	local e = Config.Enemies[kind]
 	assert(e, `no enemy called {kind}`)
 	local model, root, humanoid = body(e.rig, kind, at)
@@ -120,11 +122,14 @@ function Spawner.enemy(kind: string, at: CFrame, killed: (cause: string) -> ()):
 	humanoid.AutoRotate = false
 	local fighter = Combat.add({
 		model = model, root = root, humanoid = humanoid, player = nil,
-		team = "Dead", kind = kind, title = e.title, boss = kind == "Hallvard",
+		team = "Dead", kind = kind, title = e.title, boss = Bosses.List[kind] ~= nil,
 		hp = e.health, stamina = if kind == "Shieldman" then 70 else 0, poise = e.poise, power = e.power,
-		killed = killed,
+		killed = killed, yields = e.yields,
 	})
 	model:SetAttribute("Enemy", kind)
+	if hall then
+		model:SetAttribute("Hall", hall)
+	end
 	model.Parent = workspace
 	CollectionService:AddTag(model, "Combatant")
 	-- The server moves the dead, always.
@@ -151,6 +156,9 @@ function Spawner.layDown(fighter: Combat.Fighter)
 		end
 	end
 end
+
+-- Kneels where they are until the next rest. Nobody trips over them.
+Spawner.kneel = Spawner.layDown
 
 -- Moves a body and stops it.
 function Spawner.place(fighter: Combat.Fighter, at: CFrame)

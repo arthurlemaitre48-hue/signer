@@ -1,6 +1,8 @@
 --!strict
 -- Black, letterbox, chapter card, and the ring that fills while a scene is being skipped.
 local Theme = require(script.Parent.Theme)
+local Carve = require(script.Parent.Carve)
+local Focus = require(script.Parent.Focus)
 local Runes = require(script.Parent.Runes)
 
 local C = Theme.Color
@@ -16,7 +18,9 @@ export type Overlay = {
 	barred: () -> boolean,
 	card: (title: string, subtitle: string) -> (),
 	banner: (kind: BannerKind, words: string, seconds: number, under: string?) -> (),
+	place: (title: string, line: string) -> (), -- the name of the ground she has just walked onto
 	skip: (progress: number?) -> (),
+	next: (on: boolean) -> (),
 	layout: (view: Theme.View) -> (),
 }
 
@@ -42,6 +46,16 @@ function Overlay.new(under: Instance, over: Instance): Overlay
 	local bandToken = 0
 	local bandLine: Runes.Line? = nil
 
+	-- A place name: smaller than the banner, higher up, and it does not stop anybody.
+	local ground = Theme.group(over, { name = "PlaceName", anchor = Vector2.new(0.5, 0), visible = false })
+	Carve.smoke(ground, 0.55, false)
+	local groundRule = Carve.rule(ground, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(620, 1), C.IronLit, true)
+	local groundBead = ground:FindFirstChild("Bead") :: Frame
+	local groundSub = Theme.text(ground, { name = "Below", x = Enum.TextXAlignment.Center, color = C.BoneDim, face = Theme.Face.BodyItalic, anchor = Vector2.new(0.5, 0), z = 3 })
+	Theme.stroke(groundSub, C.Night, 1, 0.35, true)
+	local groundToken = 0
+	local groundLine: Runes.Line? = nil
+
 	local ring = Theme.group(over, { name = "Skip", size = UDim2.fromOffset(300, 84), anchor = Vector2.new(1, 1), visible = false })
 	local hub = Theme.frame(ring, { name = "Hub", size = UDim2.fromOffset(60, 60), pos = UDim2.new(1, -38, 0.5, 0), anchor = Vector2.new(0.5, 0.5) })
 	local ticks: { Frame } = {}
@@ -63,7 +77,19 @@ function Overlay.new(under: Instance, over: Instance): Overlay
 	local hold = Theme.text(ring, { name = "Hold", text = "Hold to pass on", px = 22, x = Enum.TextXAlignment.Right, color = C.BoneDim, size = UDim2.new(1, -84, 1, 0), face = Theme.Face.BodyItalic })
 	Theme.stroke(hold, C.Night, 1, 0.35, true)
 
+	local onward = Theme.text(over, { name = "Next", px = 22, x = Enum.TextXAlignment.Right, color = C.BoneDim, size = UDim2.fromOffset(420, 40), anchor = Vector2.new(1, 0.5), face = Theme.Face.BodyItalic, alpha = 1 })
+	local onwardOn = false
+	Focus.onDevice(function(d)
+		onward.Text = if d == "Touch" then "Touch to go on" elseif d == "Gamepad" then "A to go on" else "E to go on"
+	end)
+
 	return {
+		next = function(on_: boolean)
+			if on_ ~= onwardOn then
+				onwardOn = on_
+				Theme.tween(onward, 0.4, { TextTransparency = if on_ then 0.25 else 1 })
+			end
+		end,
 		fade = function(toBlack: boolean, seconds: number)
 			fadeToken += 1
 			local token = fadeToken
@@ -156,6 +182,34 @@ function Overlay.new(under: Instance, over: Instance): Overlay
 				end
 			end)
 		end,
+		place = function(title: string, line: string)
+			groundToken += 1
+			local token = groundToken
+			if groundLine then
+				Runes.clear(groundLine)
+			end
+			local size = if compact then 46 else 68
+			local cut = Runes.line(ground, title, { height = size, thickness = size * 0.1, gap = 0.34, taper = true, color = C.Bone, shade = C.BoneFaint, z = 3 })
+			local y = if compact then 34 else 48
+			cut.root.AnchorPoint = Vector2.new(0.5, 0)
+			cut.root.Position = UDim2.new(0.5, 0, 0, y)
+			groundLine = cut
+			local under = y + size + (if compact then 18 else 26)
+			groundRule.Position = UDim2.new(0.5, 0, 0, under)
+			groundBead.Position = groundRule.Position
+			groundRule.Size = UDim2.fromOffset(if compact then 460 else 720, 1)
+			groundSub.Text = line
+			groundSub.TextSize = if compact then 24 else 28
+			groundSub.Size = UDim2.new(1, -40, 0, 40)
+			groundSub.Position = UDim2.new(0.5, 0, 0, under + (if compact then 8 else 14))
+			Theme.show(ground, true, 1.1)
+			Runes.draw(cut, 1.3, 0.25)
+			task.delay(4.6, function()
+				if token == groundToken then
+					Theme.show(ground, false, 1.4)
+				end
+			end)
+		end,
 		skip = function(progress: number?)
 			if progress then
 				local filled = math.floor(math.clamp(progress, 0, 1) * TICKS + 0.5)
@@ -173,6 +227,9 @@ function Overlay.new(under: Instance, over: Instance): Overlay
 		layout = function(view: Theme.View)
 			compact = view.compact
 			band.Size = UDim2.new(1, 0, 0, if compact then 220 else 330)
+			onward.Position = UDim2.new(1, -(36 + view.right), 1, -view.h * 0.0575)
+			ground.Size = UDim2.new(1, 0, 0, if compact then 176 else 250)
+			ground.Position = UDim2.fromScale(0.5, if compact then 0.14 else 0.15)
 			ring.Position = UDim2.new(1, -(24 + view.right), 1, -(view.h * 0.0575 - 42 + view.bottom))
 			if view.compact then
 				ring.Position = UDim2.new(1, -(16 + view.right), 1, -math.max(0, view.h * 0.0575 - 42))

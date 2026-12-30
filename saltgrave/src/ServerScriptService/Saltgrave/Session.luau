@@ -7,6 +7,8 @@ local Net = require(ReplicatedStorage.Saltgrave.Net)
 local Rules = require(ReplicatedStorage.Saltgrave.Rules)
 local Types = require(ReplicatedStorage.Saltgrave.Types)
 local BossAI = require(script.Parent.BossAI)
+local Bosses = require(script.Parent.Bosses)
+local Chapters = require(script.Parent.Chapters)
 local Combat = require(script.Parent.Combat)
 local DropToll = require(script.Parent.DropToll)
 local EnemyAI = require(script.Parent.EnemyAI)
@@ -15,6 +17,8 @@ local Profiles = require(script.Parent.Profiles)
 local ProfileStore = require(script.Parent.ProfileStore)
 local RateLimit = require(script.Parent.RateLimit)
 local Spawner = require(script.Parent.Spawner)
+local Gates = require(script.Parent.World.Gates)
+local Stage = require(script.Parent.World.Stage)
 local WorldMap = require(script.Parent.WorldMap)
 
 local Session = {}
@@ -27,8 +31,10 @@ type Visit = {
 	phase: PhaseName,
 	mode: Types.Mode?,
 	life: number,
+	chapter: number, -- where they are, or are about to be
 	fighter: Combat.Fighter?,
 	scene: { id: string, done: boolean }?,
+	talk: { id: string, done: boolean, choice: string? }?,
 	track: MotionRules.Track?,
 	safe: Vector3, -- last dry ground under their feet
 	cold: number, -- seconds in deep water
@@ -39,9 +45,11 @@ type Visit = {
 
 Session.SceneTimeout = 150
 Session.FirstSaveWait = 1.5 -- how long a fallen body lies before the death screen, at most
-Session.BossRest = 3.5 -- quiet between Hallvard's fall and the ending
+Session.BossRest = 3.5 -- quiet between a boss's fall and the ending
 
 local FIRE_REACH = 12
+local FERRY_REACH = 16
+local TALK_REACH = 14
 local TOLL_REACH = 9
 local KILL_Y = -6
 local COLD_SECONDS = 5
@@ -147,20 +155,62 @@ local function endBossFight()
 	end
 end
 
+-- Asleep at his place, or gone for good, or still behind a gate the story keeps shut.
+local function resetBoss(v: Visit)
+	local def = Bosses.ofChapter(v.chapter)
+	local c = character(v)
+	local open = def ~= nil and c ~= nil and def.unlocked(c.flags)
+	BossAI.remove()
+	BossAI.seal(def ~= nil and not open)
+	if def and c and open and not c.flags[def.flag] then
+		BossAI.reset(def.kind)
+	end
+end
+
 -- The shore as it was before they came.
 local function resetWorld(v: Visit)
-	if anyoneFighting(v) then
+	-- While a world is being swapped there is nothing to stand on. Whoever wakes next resets it.
+	if Stage.busy() or anyoneFighting(v) then
 		return
 	end
 	if BossAI.engaged() then
 		endBossFight()
 	end
-	EnemyAI.reset()
 	local c = character(v)
-	if c and not c.flags.hallvard then
-		BossAI.reset()
+	local open = if c then Chapters.openHalls(c.flags) else {}
+	Gates.apply(open)
+	EnemyAI.reset(open)
+	resetBoss(v)
+end
+
+-- Yields until the world this visit needs is open. The place is meant for one player; when somebody
+-- else is up and about, theirs stays and v.chapter follows it. False when the session moved on.
+local function openWorld(v: Visit, life: number): boolean
+	local function here(): boolean
+		return v.life == life and not v.gone
+	end
+	if Stage.busy() or Stage.current() ~= v.chapter then
+		Stage.open(v.chapter, function()
+			if not here() or anyoneFighting(v) then
+				return false
+			end
+			EnemyAI.clear()
+			BossAI.remove()
+			return true
+		end)
+		if here() then
+			v.chapter = Stage.current()
+		end
+	end
+	return here()
+end
+
+local function showHeap(v: Visit)
+	local c = character(v)
+	if c and Profiles.heapChapter(c) == v.chapter then
+		DropToll.show(v.player.UserId, c)
 	else
-		BossAI.remove()
+		DropToll.hide(v.player.UserId)
 	end
 end
 
@@ -191,7 +241,7 @@ local function onKilled(v: Visit, cause: string)
 	v.phase = "Dead"
 	local older = if h.profile.character then h.profile.character.dropped else nil
 	-- Decided here and now. Leaving after this line changes nothing.
-	local death = Profiles.die(h.profile, mode, cause, { x = v.safe.X, y = v.safe.Y, z = v.safe.Z })
+	local death = Profiles.die(h.profile, mode, cause, { x = v.safe.X, y = v.safe.Y, z = v.safe.Z }, v.chapter)
 	if not death then
 		return
 	end
@@ -241,16 +291,20 @@ local function onKilled(v: Visit, cause: string)
 	end)
 end
 
--- Puts them on their feet at the last fire, or at Spawn when none is lit.
-function Session.wake(v: Visit)
+-- Puts them on their feet at the last fire, or where the ferry lands when none is lit here.
+-- Yields only when another chapter has to open first.
+function Session.wake(v: Visit, ashore: boolean?)
 	local c = character(v)
 	if not c or v.gone then
 		return
 	end
 	despawn(v)
+	if not openWorld(v, v.life) then
+		return
+	end
 	resetWorld(v)
-	local fire = if c.lastFire ~= "" then WorldMap.fire(c.lastFire) else nil
-	local at = if fire then fire.stand else WorldMap.marker("Spawn")
+	local fire = if c.lastFire ~= "" and not ashore then WorldMap.fire(c.lastFire) else nil
+	local at = if fire then fire.stand else WorldMap.marker(Chapters.List[v.chapter].spawn)
 	local fighter = Spawner.player(v.player, c, at, function(cause)
 		onKilled(v, cause)
 	end)
@@ -265,16 +319,17 @@ function Session.wake(v: Visit)
 			Session.wake(v)
 		end
 	end)
-	DropToll.show(v.player.UserId, c)
+	showHeap(v)
 	sendProfile(v)
 	sendPhase(v, "Play", { mode = v.mode })
 	-- They left or died between his fall and the last scene: it is still owed to them.
-	if c.flags.hallvard and not c.flags.ending then
-		task.spawn(Session.playEnding, v)
+	local def = Bosses.ofChapter(v.chapter)
+	if def and c.flags[def.flag] and not c.flags[def.ending.flag] then
+		task.spawn(Session.playEnding, v, def)
 	end
 end
 
-function Session.playEnding(v: Visit)
+function Session.playEnding(v: Visit, def: Bosses.Def)
 	local c = character(v)
 	local f = v.fighter
 	if not c or not f or not f.alive then
@@ -284,10 +339,11 @@ function Session.playEnding(v: Visit)
 		sendPhase(v, "Play", { mode = v.mode })
 	end
 	Combat.setMode(f, "Scene")
-	if not playScene(v, "Ending") then
+	if not playScene(v, def.ending.scene) then
 		return
 	end
-	c.flags.ending = true
+	c.flags[def.ending.flag] = true
+	sendProfile(v) -- the client offers the ferry by this flag
 	saveSoon(v)
 	if f.alive then
 		Combat.setMode(f, "Idle")
@@ -304,6 +360,10 @@ local function enter(v: Visit, life: number)
 	end
 	local c = character(v)
 	if not c then
+		return
+	end
+	v.chapter = Chapters.ofFire(c.lastFire)
+	if not openWorld(v, life) then
 		return
 	end
 	if not c.flags.opening then
@@ -376,6 +436,108 @@ local function free(v: Visit): Combat.Fighter?
 	return nil
 end
 
+-- One person tells, one listens. Ends cleanly however it ends; only a full answer changes anything.
+local function talk(v: Visit, f: Combat.Fighter, c: Types.Character, name: string)
+	local id = Chapters.talkId(name, c.flags)
+	local place = WorldMap.markerPart(`Talk_{name}`)
+	if not id or not place or (place.Position - f.root.Position).Magnitude > TALK_REACH then
+		return
+	end
+	local life = v.life
+	local open = { id = id, done = false, choice = nil :: string? }
+	v.talk = open
+	Combat.setMode(f, "Scene")
+	Net.event("PlayTalk"):FireClient(v.player, id)
+	task.spawn(function()
+		local ends = os.clock() + Session.SceneTimeout
+		while not open.done and os.clock() < ends and v.life == life and not v.gone and f.alive do
+			task.wait(0.1)
+		end
+		if v.talk == open then
+			v.talk = nil
+		end
+		if v.life ~= life or v.gone or not f.alive then
+			return
+		end
+		local before = Chapters.openHalls(c.flags)
+		local heardAll = Chapters.allHeard(c.flags)
+		if open.done and Chapters.finishTalk(name, open.choice, c.flags) == "Heard" then
+			local halls = Chapters.openHalls(c.flags)
+			if not anyoneFighting(v) then
+				Gates.apply(halls)
+			end
+			for _, hall in halls do
+				if not table.find(before, hall) then
+					EnemyAI.reinforce(hall)
+					toast(v, "GateOpens", hall)
+				end
+			end
+			if not heardAll and Chapters.allHeard(c.flags) then
+				toast(v, "JarlsHeard")
+				if not anyoneFighting(v) then
+					resetBoss(v)
+				end
+			end
+			sendProfile(v)
+			saveSoon(v)
+		end
+		Combat.setMode(f, "Idle")
+		sendPhase(v, "Play", { mode = v.mode })
+	end)
+end
+
+function Session.talkDone(player: Player, talkId: unknown, choice: unknown)
+	local v = visits[player]
+	local open = if v then v.talk else nil
+	if not open or open.done or open.id ~= talkId then
+		return
+	end
+	-- What is not on offer is no answer: the talk stays open. No choice at all ends it unheard.
+	if choice ~= nil and not (type(choice) == "string" and Chapters.offers(open.id, choice)) then
+		return
+	end
+	open.choice = choice :: string?
+	open.done = true
+end
+
+-- The boat goes both ways. Nobody has a body while the ground is changed under it.
+local function ferry(v: Visit, c: Types.Character)
+	local target = if v.chapter == 1 then 2 else 1
+	if not Chapters.mayCross(c.flags) then
+		return
+	end
+	if Stage.busy() or not Stage.has(target) or anyoneFighting(v) then
+		toast(v, "FerryWaits")
+		return
+	end
+	v.life += 1
+	local life = v.life
+	v.phase = "Busy"
+	v.chapter = target
+	despawn(v)
+	DropToll.hide(v.player.UserId)
+	task.spawn(function()
+		if not openWorld(v, life) then
+			return
+		end
+		if v.chapter ~= target then
+			toast(v, "FerryWaits")
+			Session.wake(v, true)
+			return
+		end
+		Profiles.cross(c, target)
+		local arrival = Chapters.List[target].arrival
+		if arrival and not c.flags[arrival.flag] then
+			if not playScene(v, arrival.scene) then
+				return
+			end
+			c.flags[arrival.flag] = true
+		end
+		Session.wake(v, true)
+		saveSoon(v)
+	end)
+end
+
 function Session.interact(player: Player, target: unknown)
 	local v = visits[player]
 	if not v or type(target) ~= "string" or #target > 40 or not RateLimit.allow(v.limiter, "Interact", os.clock(), 4, 8) then
@@ -395,6 +557,20 @@ function Session.interact(player: Player, target: unknown)
 			sendProfile(v)
 			toast(v, "TollFound", tostring(amount))
 			saveSoon(v)
+		end
+		return
+	end
+	if target == "ferry" then
+		local boat = WorldMap.markerPart("Ferry")
+		if boat and (boat.Position - here).Magnitude <= FERRY_REACH and not BossAI.engaged() then
+			ferry(v, c)
+		end
+		return
+	end
+	local name = target:match("^talk_(%a+)$")
+	if name then
+		if not BossAI.engaged() then
+			talk(v, f, c, name)
 		end
 		return
 	end
@@ -540,48 +716,58 @@ function Session.action(player: Player, kind: unknown, direction: unknown, seq: 
 	Combat.request(f, kind, seq)
 end
 
-EnemyAI.onSlain = function(_kind: string, amount: number, by: Player?)
+EnemyAI.onSlain = function(kind: string, amount: number, by: Player?)
 	local v = if by then visits[by] else nil
 	local c = if v then character(v) else nil
 	if v and c and v.fighter and v.fighter.alive then
 		Profiles.addToll(c, amount)
 		sendProfile(v)
+		if Config.Enemies[kind].yields then
+			toast(v, "Yielded", tostring(amount))
+		end
 	end
 end
 
-BossAI.onSlain = function()
+BossAI.onSlain = function(kind: string)
+	local def = Bosses.List[kind]
 	endBossFight()
 	for _, v in visits do
 		local c, f = character(v), v.fighter
 		if c and f and f.alive and v.phase == "Play" and BossAI.near(f.root.Position) then
-			c.flags.hallvard = true
-			c.weapons.Oar = c.weapons.Oar or 0
-			Profiles.addToll(c, Config.Enemies.Hallvard.toll)
+			c.flags[def.flag] = true
+			for _, flag in def.rewardFlags do
+				c.flags[flag] = true
+			end
+			Profiles.addToll(c, Config.Enemies[kind].toll)
+			local weapon = def.rewardWeapon
+			if weapon then
+				c.weapons[weapon] = c.weapons[weapon] or 0
+				toast(v, "WeaponFound", Config.Weapons[weapon].title)
+			end
 			sendProfile(v)
-			toast(v, "WeaponFound", Config.Weapons.Oar.title)
 			local life = v.life
 			task.spawn(function()
 				save(v)
 			end)
 			task.delay(Session.BossRest, function()
 				if v.life == life and not v.gone then
-					Session.playEnding(v)
+					Session.playEnding(v, def)
 				end
 			end)
 		end
 	end
 end
 
-local function startBoss(v: Visit, f: Combat.Fighter, c: Types.Character)
+local function startBoss(v: Visit, f: Combat.Fighter, c: Types.Character, def: Bosses.Def)
 	bossStarting = true
 	local life = v.life
 	task.spawn(function()
 		local ok = true
-		if not c.flags.bossIntro then
+		if not c.flags[def.intro.flag] then
 			Combat.setMode(f, "Scene")
-			ok = playScene(v, "BossIntro")
+			ok = playScene(v, def.intro.scene)
 			if ok then
-				c.flags.bossIntro = true
+				c.flags[def.intro.flag] = true
 				saveSoon(v)
 				Combat.setMode(f, "Idle")
 				sendPhase(v, "Play", { mode = v.mode })
@@ -593,7 +779,7 @@ local function startBoss(v: Visit, f: Combat.Fighter, c: Types.Character)
 			local model = BossAI.model()
 			for _, other in visits do
 				if other.phase == "Play" and not other.gone then
-					Net.event("Boss"):FireClient(other.player, model, Config.Enemies.Hallvard.title)
+					Net.event("Boss"):FireClient(other.player, model, Config.Enemies[def.kind].title)
 				end
 			end
 		end
@@ -642,8 +828,9 @@ local function tick(v: Visit, now: number, dt: number)
 		end
 	end
 
-	if v.phase == "Play" and not bossStarting and not c.flags.hallvard and BossAI.waiting() and BossAI.inside(p) then
-		startBoss(v, f, c)
+	local def = Bosses.ofChapter(v.chapter)
+	if def and v.phase == "Play" and not bossStarting and not c.flags[def.flag] and def.unlocked(c.flags) and BossAI.waiting() and BossAI.inside(p) then
+		startBoss(v, f, c, def)
 	end
 end
 
@@ -664,7 +851,7 @@ function Session.join(player: Player)
 	end
 	local v: Visit = {
 		player = player, limiter = RateLimit.new(), handle = nil, phase = "Loading", mode = nil,
-		life = 0, fighter = nil, scene = nil, track = nil, safe = Vector3.zero, cold = 0,
+		life = 0, chapter = 1, fighter = nil, scene = nil, talk = nil, track = nil, safe = Vector3.zero, cold = 0,
 		nextTick = 0, lastSave = os.clock(), gone = false,
 	}
 	visits[player] = v

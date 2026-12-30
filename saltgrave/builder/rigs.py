@@ -1,6 +1,6 @@
 """Characters and weapons, built from parts. See rigkit.py for the modelling verbs.
 
-    build_rigs()    -> Folder "Rigs"    {Ylva, Draugr, Shieldman, Hallvard}
+    build_rigs()    -> Folder "Rigs"    {Ylva, Draugr, Shieldman, Hallvard, Guard, Canvas, Asgrim, Thyra, Orm, Aud}
     build_weapons() -> Folder "Weapons" {Axe, Oar}
 """
 from __future__ import annotations
@@ -146,8 +146,9 @@ def shield(r: Rig, out=0.0):
 
 
 def build_rigs() -> Inst:
-    from . import blocky
-    return Inst("Folder", "Rigs", [blocky.ylva(), blocky.draugr(), blocky.shieldman(), blocky.hallvard()])
+    from . import blocky, blocky_halls as halls
+    return Inst("Folder", "Rigs", [blocky.ylva(), blocky.draugr(), blocky.shieldman(), blocky.hallvard(), halls.guard(), halls.canvas(),
+                                   halls.asgrim(), halls.thyra(), halls.orm(), halls.aud()])
 
 
 def build_weapons() -> Inst:
@@ -168,7 +169,11 @@ def describe() -> str:
            "Weapons carried by a rig are a child Model `Weapon`; its details are welded to `Handle`. The Shieldman's shield is the `Shield*`",
            "parts, welded to `LeftHand`; its face looks along the attachment `LeftHand.ShieldFace`.",
            "To lay a mesh over a limb: hide the limb and the details whose `Limb` matches, then weld the mesh to the limb.",
-           "`CloakPanel1..3` hang on extra Motor6Ds `Cloak1..3` (UpperTorso, then each other) which the animator swings.", ""]
+           "`CloakPanel1..3` hang on extra Motor6Ds `Cloak1..3` (UpperTorso, then each other) which the animator swings.",
+           "Weapons of chapter 2 have a main part `Shaft` instead of `Handle`. The Canvas' chain is `Link1..4` and `Basket` inside `Weapon`, on",
+           "Motor6Ds `Chain1..5`; at rest they lie in line with the shaft, in play PoseSolver.chain swings them.",
+           "A Guard's hall is the Model attribute `Hall` (Kaldvik, Hollowness, Ternholt). Parts with attribute `HallShade` are repainted by",
+           "PoseProps on each client: hall colour times `HallShade`. `blocky_halls.guard(hall)` builds one already painted.", ""]
     fmt = lambda v: " ".join(f"{x:.2f}" for x in v)
     for folder in (build_rigs(), build_weapons()):
         for m in folder.children:

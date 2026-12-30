@@ -1,5 +1,6 @@
 --!strict
--- Writes the shore into Terrain from the generated TerrainData module. Safe to call twice.
+-- Writes a chapter's ground into Terrain from its generated data module. Safe to call twice.
+-- A second chapter overwrites the first block by block, up to the higher of the two.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -25,6 +26,7 @@ local FAR_SEA = 1280 -- the water goes on this far, past the map
 local DONE = "SaltgraveTerrain"
 
 local running = false
+local tops: { [number]: number } = {} -- how high each block has been written
 
 -- "A".."Z" "a".."z" "0".."9" "+" "/" -> 0..63
 local SIXBIT: { [number]: number } = {}
@@ -88,10 +90,12 @@ local function air(nx: number, ny: number, nz: number): Grid<Enum.Material>
 	return out
 end
 
-local function writeShore(terrain: Terrain, data: Data)
-	local raw = decode(data.chunks)
+type Ready = { data: Data, raw: buffer }
+local prepared: { [string]: Ready } = {}
+
+local function writeGround(terrain: Terrain, ready: Ready)
+	local raw, data = ready.raw, ready.data
 	local n, cell = data.columns, data.cell
-	assert(buffer.len(raw) == n * n * 3, "TerrainData has the wrong size")
 	local function heightAt(ix: number, iz: number): number
 		return buffer.readu16(raw, (iz * n + ix) * 2) / data.heightScale - data.heightOffset
 	end
@@ -108,7 +112,11 @@ local function writeShore(terrain: Terrain, data: Data)
 					top = math.max(top, heightAt(ix, iz))
 				end
 			end
-			local ny = math.ceil((top - FLOOR) / cell) + 1
+			-- Air goes wherever the last chapter stood higher.
+			local block = bz * n + bx
+			local high = math.max(top, tops[block] or top)
+			tops[block] = high
+			local ny = math.ceil((high - FLOOR) / cell) + 1
 			local solids = air(BLOCK, ny, BLOCK)
 			local fill = numbers(BLOCK, ny, BLOCK)
 			local water = numbers(BLOCK, ny, BLOCK)
@@ -154,6 +162,7 @@ local function writeShore(terrain: Terrain, data: Data)
 				end
 				terrain:WriteVoxels(region, cell, solids, fill)
 			end
+			tops[block] = top
 			task.wait()
 		end
 	end
@@ -229,36 +238,55 @@ local function alignSun()
 	Lighting.GeographicLatitude = latitude
 end
 
--- Yields until the shore stands. False when the build left no TerrainData.
-function TerrainLoader.load(): boolean
+-- Reads and checks a data module without touching the ground. Errors when it is missing or damaged.
+function TerrainLoader.prepare(name: string): Ready
+	local known = prepared[name]
+	if known then
+		return known
+	end
+	local shared = ReplicatedStorage:FindFirstChild("Saltgrave")
+	local module = if shared then shared:FindFirstChild(name) else nil
+	if not (module and module:IsA("ModuleScript")) then
+		error(`[Saltgrave] {name} is missing. Build the place with build.py.`, 0)
+	end
+	local data = (require :: any)(module) :: Data
+	local raw = decode(data.chunks)
+	assert(buffer.len(raw) == data.columns * data.columns * 3, `{name} has the wrong size`)
+	local ready = { data = data, raw = raw }
+	prepared[name] = ready
+	return ready
+end
+
+-- Yields until this ground stands. The caller keeps everyone off it meanwhile.
+function TerrainLoader.load(name: string)
 	local terrain = workspace.Terrain
 	while running do
 		task.wait()
 	end
-	if terrain:GetAttribute(DONE) then
-		return true
+	if terrain:GetAttribute(DONE) == name then
+		return
 	end
-	local shared = ReplicatedStorage:FindFirstChild("Saltgrave")
-	local module = if shared then shared:FindFirstChild("TerrainData") else nil
-	if not (module and module:IsA("ModuleScript")) then
-		warn("[Saltgrave] TerrainData is missing. Build the place with build.py.")
-		return false
-	end
+	local ready = TerrainLoader.prepare(name)
+	local first = terrain:GetAttribute(DONE) == nil
 	running = true
 	local ok, why = pcall(function()
-		local data = (require :: any)(module) :: Data
-		alignSun()
-		terrain:Clear()
-		dress(terrain, data)
-		writeShore(terrain, data)
-		writeFarSea(terrain, -data.origin)
+		-- Unset until it is whole, so that a failed write is done again.
+		terrain:SetAttribute(DONE, "")
+		if first then
+			alignSun()
+			terrain:Clear()
+		end
+		dress(terrain, ready.data)
+		writeGround(terrain, ready)
+		if first then
+			writeFarSea(terrain, -ready.data.origin)
+		end
 	end)
 	running = false
 	if not ok then
 		error(`[Saltgrave] terrain failed: {why}`, 0)
 	end
-	terrain:SetAttribute(DONE, true)
-	return true
+	terrain:SetAttribute(DONE, name)
 end
 
 return TerrainLoader

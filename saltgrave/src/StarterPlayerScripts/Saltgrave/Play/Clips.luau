@@ -9,7 +9,7 @@
 -- Groups (degrees, see PoseSolver for signs)
 --   Root Waist Neck {x,y,z}  Move {x,y,z} studs
 --   RS LS {raise, twist, out}  RE LE {bend, twist}  RW LW {x,y,z}
---   RF LF {out, up, z, pitch, toes out, knee out}  Off  Tumble  Spin
+--   RF LF {out, up, z, pitch, toes out, knee out}  Off  Tumble  Spin  Taut (chain flung out)  Lay (weapon on the ground)
 -- For left limbs twist, out and yaw are mirrored here, so equal numbers mean mirrored poses.
 local PoseSolver = require(script.Parent.PoseSolver)
 
@@ -754,5 +754,303 @@ clip("Offer", "loop", 5, {
 	key(0.5, "", { Waist = { -10, 8, 0 }, Neck = { 8, -8, 0 }, LS = { 59, -20, -2 }, LE = { 28, -60 } }),
 	key(1, "", OFFER),
 }, true)
+
+------------------------------------------------------------------------------------------
+-- Hall guards. Long spear, both hands, and not much practice.
+------------------------------------------------------------------------------------------
+local SPEAR_GUARD: Parts = with(GUARD, {
+	Root = { -7, -34, 0 }, Move = { 0, -0.3, 0.1 }, Waist = { -9, -12, 0 }, Neck = { 12, 42, 0 },
+	RS = { -8, 0, 20 }, RE = { 72, -44 }, RW = { -46, 0, 0 }, Off = 1,
+	RF = { 0.2, 0, 0.75, 0, 44, 0 }, LF = { 0.1, 0, -0.55, 0, 4, 0 },
+})
+local SPEAR_STAND: Parts = with(STAND, { Root = { -1, -6, 0 }, RS = { 14, -4, 12 }, RE = { 62, -6 }, RW = { 16, 0, 0 }, Neck = { -2, 8, 0 } })
+clip("Spear.Idle", "loop", 6.2, { -- leans on it, straightens, looks over his shoulder
+	key(0, "", SPEAR_STAND),
+	key(0.22, "", { Waist = { -5, -4, -2 }, Neck = { 2, 12, 2 }, Move = { 0.07, -0.08, 0 } }),
+	key(0.42, "", { Waist = { 0, 6, 0 }, Neck = { 0, 46, 0 }, RS = { 15, -4, 13 }, Move = { 0.02, -0.05, 0 } }),
+	key(0.56, "", { Neck = { -2, 48, -2 } }),
+	key(0.74, "", { Waist = { -3, -6, 1 }, Neck = { -2, -22, 0 }, Move = { -0.04, -0.07, 0 } }),
+	key(1, "", SPEAR_STAND),
+}, true)
+clip("Spear.CombatIdle", "loop", 1.9, { -- breath too quick, point never quite still
+	key(0, "", SPEAR_GUARD),
+	key(0.25, "", { Move = { 0.03, -0.34, 0.08 }, RW = { -43, 2, 0 }, Neck = { 13, 38, 0 } }),
+	key(0.5, "", { Move = { 0.01, -0.29, 0.14 }, RS = { -4, 0, 21 }, RW = { -48, -2, 0 }, Waist = { -11, -10, 0 } }),
+	key(0.75, "", { Move = { -0.03, -0.33, 0.1 }, RW = { -44, 1, 0 }, Neck = { 11, 44, 0 } }),
+	key(1, "", SPEAR_GUARD),
+}, true)
+local SPEAR_BLOCK = with(SPEAR_GUARD, { Move = { 0, -0.4, 0.2 }, Waist = { -8, 6, 0 }, Neck = { 12, 24, 0 }, RS = { 52, 0, 26 }, RE = { 74, 40 }, RW = { -14, 0, 0 } })
+clip("Spear.Block", "loop", 2.4, { key(0, "", SPEAR_BLOCK), key(0.5, "", { Move = { 0, -0.43, 0.19 } }), key(1, "", SPEAR_BLOCK) }, true)
+local SPEAR_CARRY = with(SPEAR_STAND, { Root = { -3, 0, 0 }, Move = { 0, 0, 0 }, Waist = { -4, 0, 0 }, Neck = { 4, 0, 0 } })
+gait("Spear.Walk", { stride = 4.3, duty = 0.6, lift = 0.26, heel = 15, push = 36, drop = 0.12, bob = 0.05, bobAt = 0.04, sway = 0.07, hips = 7, twist = 8, width = -0.02, toes = 9, arms = 11, bend = 5, pose = SPEAR_CARRY, center = 0.02 })
+gait("Spear.Jog", { stride = 6.4, duty = 0.42, lift = 0.56, heel = 10, push = 48, drop = 0.24, bob = 0.11, bobAt = 0.2, sway = 0.06, hips = 9, twist = 11, width = -0.04, toes = 7, arms = 8, bend = 4, pose = with(SPEAR_GUARD, { Root = { -10, -14, 0 }, Move = { 0, 0, 0 }, Waist = { -8, -14, 0 }, Neck = { 14, 26, 0 }, RW = { -30, 0, 0 } }), center = 0.05 })
+gait("Spear.BlockWalk", { stride = 4, duty = 0.62, lift = 0.17, heel = 8, push = 24, drop = 0.36, bob = 0.03, bobAt = 0.04, sway = 0.06, hips = 4, twist = 4, width = 0.12, toes = 18, arms = 0, bend = 0, pose = with(SPEAR_BLOCK, { Root = { -7, -12, 0 }, Move = { 0, 0, 0 } }), center = 0.04 })
+
+-- Drawn back until the point is by his ear, a held breath, then one long straight push.
+clip("GuardThrust", "move", 0, {
+	key(0, "", SPEAR_GUARD),
+	key(0.5, "inout", { Root = { -2, -54, 0 }, Move = { 0.08, -0.46, 0.5 }, Waist = { -4, -20, 0 }, Neck = { 8, 70, 0 }, RS = { -46, 0, 24 }, RE = { 100, -62 }, RW = { -48, 0, 0 }, LF = { 0.1, 0, -0.5, 12, 4, 0 } }),
+	key(0.86, "out", { Root = { -2, -58, 0 }, Move = { 0.1, -0.5, 0.58 }, RS = { -52, 0, 25 }, RE = { 106, -66 } }),
+	key(1, "in", { Root = { -8, -38, 0 }, Move = { 0.02, -0.44, 0.1 }, Waist = { -8, -16, 0 }, Neck = { 12, 50, 0 }, RS = { -20, 0, 20 }, RE = { 88, -50 }, LF = { 0.1, 0.14, -0.95, 12, 4, 0 } }),
+	key(1.5, "linear", { Root = { -14, -6, 0 }, Move = { -0.02, -0.56, -0.64 }, Waist = { -14, 6, 0 }, Neck = { 24, 2, 0 }, RS = { 64, 0, 4 }, RE = { 18, -10 }, RW = { -52, 0, 0 }, LF = { 0.1, 0, -1.35, 0, 4, 0 }, RF = { 0.2, 0, 0.75, -34, 44, 0 } }),
+	key(2, "out", { Root = { -16, 4, 0 }, Move = { -0.03, -0.62, -0.78 }, Waist = { -18, 12, 0 }, Neck = { 28, -12, 0 }, RS = { 70, 0, 2 }, RE = { 9, -8 } }),
+	key(2.3, "settle", { Move = { 0, -0.68, -0.8 }, Waist = { -22, 10, 3 }, RW = { -62, 0, 0 } }), -- overreached; the point dips
+	key(2.62, "inout", { Root = { -12, -14, 0 }, Move = { 0, -0.5, -0.3 }, Waist = { -14, -4, 0 }, Neck = { 20, 18, 0 }, RS = { 16, 0, 14 }, RE = { 58, -30 }, RW = { -50, 0, 0 }, LF = { 0.1, 0.1, -0.95, 0, 4, 0 }, RF = { 0.2, 0, 0.75, -12, 44, 0 } }),
+	key(3, "inout", SPEAR_GUARD),
+})
+-- The spear swung like a staff, because that is what he knows. It carries him round.
+clip("GuardCut", "move", 0, {
+	key(0, "", SPEAR_GUARD),
+	key(0.52, "inout", { Root = { 0, -58, 0 }, Move = { 0.14, -0.3, 0.32 }, Waist = { 4, -32, 5 }, Neck = { 2, 80, 0 }, RS = { 86, 0, 44 }, RE = { 72, -70 }, RW = { -4, 0, 0 }, LF = { 0.1, 0, -0.5, 10, 4, 0 } }),
+	key(0.88, "out", { Root = { 2, -64, 0 }, Move = { 0.17, -0.3, 0.38 }, Waist = { 6, -36, 7 }, Neck = { 0, 86, 0 }, RS = { 92, 0, 46 }, RE = { 76, -74 }, RW = { 2, 0, 0 } }),
+	key(1, "in", { Root = { -5, -44, 0 }, Move = { 0.08, -0.34, 0.1 }, Waist = { -2, -28, 3 }, Neck = { 8, 62, 0 }, RS = { 84, 0, 38 }, RE = { 58, -78 }, RW = { -20, 0, 0 }, LF = { 0.1, 0.12, -0.8, 10, 4, 0 } }),
+	key(1.5, "linear", { Root = { -13, 2, 0 }, Move = { -0.06, -0.48, -0.36 }, Waist = { -14, 4, -2 }, Neck = { 20, -6, 0 }, RS = { 70, 0, 2 }, RE = { 24, -84 }, RW = { -58, 0, 0 }, LF = { 0.1, 0, -1.1, 0, 4, 0 }, RF = { 0.2, 0, 0.75, -24, 44, 0 } }),
+	key(2, "out", { Root = { -13, 40, 0 }, Move = { -0.18, -0.52, -0.42 }, Waist = { -18, 34, -5 }, Neck = { 22, -64, 0 }, RS = { 52, 0, -28 }, RE = { 38, -84 }, RW = { -56, 0, 0 } }),
+	key(2.3, "settle", { Root = { -12, 52, 3 }, Move = { -0.28, -0.56, -0.36 }, Waist = { -22, 40, -9 }, Neck = { 18, -72, 0 }, RF = { 0.24, 0.1, 0.3, -30, 24, 0 } }),
+	key(2.55, "inout", { Root = { -10, 30, 0 }, Move = { -0.1, -0.44, -0.1 }, Waist = { -16, 18, 0 }, Neck = { 14, -34, 0 }, RF = { 0.24, 0, 0.55, 0, 34, 0 }, LF = { 0.1, 0.08, -0.8, 0, 4, 0 }, RE = { 56, -70 } }),
+	key(3, "inout", SPEAR_GUARD),
+})
+
+-- He goes down on one knee, lays the spear across the ground, takes his hand off it and lets his head sink.
+local YIELDED: Parts = {
+	Root = { -8, 0, 0 }, Move = { 0, -1.34, 0.1 }, Waist = { -22, 0, 0 }, Neck = { -32, 0, 3 },
+	RS = { 30, 0, 8 }, RE = { 16, -10 }, RW = { -6, 0, 0 }, LS = { 34, 0, 0 }, LE = { 50, 40 }, LW = { -10, 0, 0 },
+	RF = { 0.06, 0.38, 2.52, -172, 6, 4 }, LF = { 0.14, 0, -0.72, 0, 6, 8 }, Off = 0, Tumble = 0, Spin = 0, Taut = 0, Lay = 1,
+}
+clip("Yield", "once", 2.6, {
+	key(0, "", SPEAR_GUARD),
+	key(0.1, "out", { Root = { 5, -20, 3 }, Move = { 0, -0.3, 0.3 }, Waist = { 8, -10, 5 }, Neck = { -14, 20, 6 }, RS = { 10, 0, 24 }, RE = { 60, -20 }, RW = { -50, 0, 0 }, Off = 0, LS = { 40, 0, 20 }, LE = { 50, 10 }, LW = { 0, 0, 0 } }),
+	key(0.34, "in", { Root = { -8, -6, 0 }, Move = { 0, -1.36, 0.1 }, Waist = { -14, -4, 2 }, Neck = { -4, 6, 4 }, RS = { 34, 0, 4 }, RE = { 50, 30 }, RF = { 0.06, 0.38, 2.52, -172, 6, 4 }, LF = { 0.14, 0, -0.72, 0, 6, 8 } }),
+	key(0.4, "out", { Move = { 0, -1.3, 0.1 }, Waist = { -11, -4, 0 } }), -- the knee meets the ground
+	key(0.6, "inout", { Root = { -20, 4, 0 }, Move = { 0, -1.36, -0.06 }, Waist = { -38, 6, 0 }, Neck = { 6, 0, 0 }, RS = { 62, 0, -4 }, RE = { 12, 50 }, RW = { -20, 0, 0 }, LS = { 40, 0, 10 }, Lay = 0.35 }),
+	key(0.68, "out", { Waist = { -41, 6, 0 }, Lay = 1 }),
+	key(0.76, "inout", { RS = { 66, 0, 2 } }), -- the hand stays on it a moment
+	key(1, "inout", YIELDED),
+})
+clip("Yielded", "loop", 4.2, { -- breathes, and does not look up
+	key(0, "", YIELDED),
+	key(0.4, "", { Waist = { -18, 0, 0 }, Neck = { -34, 0, 3 }, Move = { 0, -1.33, 0.1 }, RS = { 27, 0, 9 }, LS = { 31, 0, 1 } }),
+	key(0.62, "", { Waist = { -20, 0, 0 }, Neck = { -30, 3, 1 } }),
+	key(1, "", YIELDED),
+}, true)
+
+------------------------------------------------------------------------------------------
+-- The one in canvas. He has no eyes: he turns an ear, feels for warmth, and hauls the light.
+------------------------------------------------------------------------------------------
+local HAUL: Parts = {
+	Root = { -5, -30, 0 }, Move = { 0.04, -0.3, 0.1 }, Waist = { -16, -8, 3 }, Neck = { 12, -14, 16 },
+	RS = { 40, 0, 4 }, RE = { 42, -34 }, RW = { -50, 0, 0 }, LS = { 40, 0, 6 }, LE = { 40, 20 }, LW = { 0, 0, 0 },
+	RF = { 0.24, 0, 0.7, 0, 44, 0 }, LF = { 0.16, 0, -0.55, 0, 10, 0 }, Off = 1, Tumble = 0, Spin = 0, Taut = 0, Lay = 0,
+}
+local SEARCH: Parts = with(HAUL, {
+	Root = { -4, 8, 2 }, Move = { 0.08, -0.16, 0.04 }, Waist = { -14, 4, 2 }, Neck = { 8, 26, 18 },
+	RS = { 4, 0, 16 }, RE = { 26, -10 }, RW = { -30, 0, 0 }, Off = 0,
+	LS = { 58, 0, 14 }, LE = { 30, -40 }, LW = { 40, 0, 0 },
+	RF = { 0.14, 0, 0.3, 0, 26, 0 }, LF = { 0.1, 0, -0.2, 0, 6, 0 },
+})
+clip("Canvas.Idle", "loop", 9, {
+	key(0, "", SEARCH),
+	key(0.14, "", { Neck = { 6, 30, 22 }, LS = { 62, 0, 22 }, Waist = { -14, 8, 2 } }), -- listens; holds quite still
+	key(0.27, "", { Neck = { 6, 31, 23 } }),
+	key(0.42, "", { Root = { -4, -8, -1 }, Move = { -0.04, -0.18, 0.04 }, Waist = { -18, -14, -2 }, Neck = { 14, -20, -8 }, LS = { 66, 0, -14 }, LE = { 24, -40 } }), -- the palm looks for warmth
+	key(0.58, "", { Waist = { -20, -20, -3 }, Neck = { 10, -46, -20 }, LS = { 70, 0, -22 } }),
+	key(0.72, "", { Neck = { 8, -48, -22 }, LW = { 46, 0, 0 } }),
+	key(0.87, "", { Root = { -6, 2, 1 }, Waist = { -24, -4, 0 }, Neck = { -14, 4, 4 }, LS = { 34, 0, 4 }, LE = { 40, -20 }, Move = { 0.03, -0.22, 0.04 } }), -- nothing
+	key(1, "", SEARCH),
+}, true)
+clip("Canvas.CombatIdle", "loop", 3.8, {
+	key(0, "", HAUL),
+	key(0.3, "", { Move = { -0.06, -0.36, 0.08 }, Waist = { -19, -2, -2 }, Neck = { 13, 0, 20 }, RS = { 44, 0, -6 } }),
+	key(0.62, "", { Move = { 0.08, -0.33, 0.14 }, Waist = { -16, -14, 4 }, Neck = { 9, -24, 8 }, RS = { 38, 0, 12 } }),
+	key(1, "", HAUL),
+}, true)
+clip("Canvas.Stand", "loop", 7, { -- the basket on the ground beside him, both hands on the shaft
+	key(0, "", with(HAUL, { Root = { -2, 0, 0 }, Move = { 0, -0.1, 0.04 }, Waist = { -10, 0, 0 }, Neck = { -8, 0, 8 }, RS = { 30, 0, -4 }, RE = { 30, -20 }, RF = { 0.12, 0, 0.1, 0, 18, 0 }, LF = { 0.1, 0, -0.1, 0, 12, 0 } })),
+	key(0.5, "", { Waist = { -13, 2, 1 }, Neck = { -10, 6, 12 } }),
+	key(1, "", with(HAUL, { Root = { -2, 0, 0 }, Move = { 0, -0.1, 0.04 }, Waist = { -10, 0, 0 }, Neck = { -8, 0, 8 }, RS = { 30, 0, -4 }, RE = { 30, -20 }, RF = { 0.12, 0, 0.1, 0, 18, 0 }, LF = { 0.1, 0, -0.1, 0, 12, 0 } })),
+}, true)
+local CANVAS_BLOCK = with(HAUL, { Move = { 0, -0.4, 0.2 }, Neck = { 14, 10, 6 }, RS = { 66, 0, 16 }, RE = { 70, 40 }, RW = { -20, 0, 0 } })
+clip("Canvas.Block", "loop", 2.6, { key(0, "", CANVAS_BLOCK), key(0.5, "", { Move = { 0, -0.43, 0.19 } }), key(1, "", CANVAS_BLOCK) }, true)
+-- Sock-footed, feeling each step before he trusts it, one hand out in front, the iron dragging behind.
+gait("Canvas.Walk", { stride = 3.9, duty = 0.66, lift = 0.3, heel = -10, push = 26, drop = 0.24, bob = 0.06, bobAt = 0.06, sway = 0.14, hips = 9, twist = 7, width = 0.08, toes = 10, arms = 5, bend = 3, center = 0.03,
+	pose = with(SEARCH, { Root = { -8, 0, 0 }, Move = { 0, 0, 0 }, Waist = { -16, 6, 0 }, Neck = { 14, 16, 17 }, RS = { -26, 0, 14 }, RE = { 16, -10 }, RW = { -20, 0, 0 }, LS = { 72, 0, -4 }, LE = { 20, -40 } }) })
+gait("Canvas.Jog", { stride = 5.8, duty = 0.5, lift = 0.42, heel = 2, push = 42, drop = 0.32, bob = 0.1, bobAt = 0.15, sway = 0.13, hips = 11, twist = 9, width = 0.06, toes = 10, arms = 8, bend = 4, center = 0.07,
+	pose = with(HAUL, { Root = { -15, -8, 0 }, Move = { 0, 0, 0 }, Waist = { -18, -6, 0 }, Neck = { 24, -8, 14 } }) })
+gait("Canvas.BlockWalk", { stride = 4, duty = 0.64, lift = 0.16, heel = 8, push = 22, drop = 0.36, bob = 0.03, bobAt = 0.04, sway = 0.08, hips = 4, twist = 4, width = 0.14, toes = 18, arms = 0, bend = 0, pose = with(CANVAS_BLOCK, { Root = { -8, -12, 0 }, Move = { 0, 0, 0 } }), center = 0.04 })
+
+-- The basket is hauled round behind him, hangs there, and comes across at the end of its chain.
+clip("CanvasSwing", "move", 0, {
+	key(0, "", HAUL),
+	key(0.5, "inout", { Root = { -2, -62, 0 }, Move = { 0.24, -0.46, 0.34 }, Waist = { -4, -38, 6 }, Neck = { 10, 20, 18 }, RS = { 46, 0, 60 }, RE = { 40, -72 }, RW = { -44, 0, 0 }, RF = { 0.32, 0, 0.75, 0, 54, 0 }, Taut = 0.15 }),
+	key(0.86, "out", { Root = { 0, -72, 0 }, Move = { 0.3, -0.54, 0.42 }, Waist = { 0, -44, 9 }, Neck = { 8, 26, 24 }, RS = { 50, 0, 68 }, RE = { 44, -76 }, Taut = 0.3 }),
+	key(1, "in", { Root = { -6, -48, 0 }, Move = { 0.16, -0.5, 0.16 }, Waist = { -6, -36, 5 }, Neck = { 12, 20, 12 }, RS = { 58, 0, 54 }, RE = { 30, -80 }, RW = { -50, 0, 0 }, LF = { 0.2, 0.1, -0.8, 8, 12, 0 }, Taut = 0.8 }),
+	key(1.42, "linear", { Root = { -14, 4, 0 }, Move = { -0.08, -0.56, -0.32 }, Waist = { -14, 6, -3 }, Neck = { 18, 0, 0 }, RS = { 64, 0, 4 }, RE = { 14, -84 }, RW = { -62, 0, 0 }, LF = { 0.2, 0, -1.05, 0, 12, 0 }, RF = { 0.32, 0, 0.75, -22, 48, 0 }, Taut = 1 }),
+	key(2, "out", { Root = { -13, 54, 0 }, Move = { -0.26, -0.56, -0.34 }, Waist = { -14, 42, -8 }, Neck = { 18, -30, -8 }, RS = { 54, 0, -30 }, RE = { 34, -84 }, RW = { -56, 0, 0 }, RF = { 0.32, 0, 0.75, -36, 40, 0 }, Taut = 0.7 }),
+	key(2.4, "settle", { Root = { -12, 66, 0 }, Move = { -0.34, -0.62, -0.3 }, Waist = { -16, 50, -12 }, Neck = { 14, -34, -14 }, RS = { 44, 0, -34 }, Taut = 0 }), -- the weight goes on without him
+	key(3, "inout", HAUL),
+})
+clip("CanvasBack", "move", 0, {
+	key(0, "", with(HAUL, { Root = { -12, 60, 0 }, Move = { -0.32, -0.6, -0.3 }, Waist = { -16, 46, -10 }, Neck = { 14, -34, -14 }, RS = { 46, 0, -32 }, RE = { 36, -60 }, LF = { 0.2, 0, -1.05, 0, 12, 0 }, RF = { 0.32, 0, 0.75, -30, 40, 0 } })),
+	key(0.6, "out", { Root = { -10, 70, 0 }, Move = { -0.38, -0.66, -0.16 }, Waist = { -10, 52, -12 }, Neck = { 12, -20, -20 }, RS = { 54, 0, -40 }, RE = { 52, 30 }, RW = { -40, 0, 0 }, Taut = 0.4 }),
+	key(0.86, "inout", { Root = { -10, 72, 0 }, RE = { 54, 44 }, Taut = 0.5 }),
+	key(1, "in", { Root = { -12, 48, 0 }, Move = { -0.24, -0.6, -0.26 }, Waist = { -12, 40, -6 }, Neck = { 16, -24, -10 }, RS = { 62, 0, -32 }, RE = { 40, 62 }, RW = { -46, 0, 0 }, Taut = 0.8 }),
+	key(1.44, "linear", { Root = { -13, -6, 0 }, Move = { 0.04, -0.56, -0.3 }, Waist = { -14, -4, 0 }, Neck = { 18, 0, 6 }, RS = { 68, 0, 6 }, RE = { 14, 80 }, RW = { -62, 0, 0 }, RF = { 0.32, 0, 0.75, -14, 48, 0 }, Taut = 1 }),
+	key(2, "out", { Root = { -8, -58, 0 }, Move = { 0.26, -0.52, -0.04 }, Waist = { -8, -42, 7 }, Neck = { 12, 22, 14 }, RS = { 62, 0, 48 }, RE = { 24, 82 }, RW = { -58, 0, 0 }, RF = { 0.32, 0, 0.75, 0, 54, 0 }, Taut = 0.7 }),
+	key(2.3, "settle", { Root = { -4, -74, 4 }, Move = { 0.36, -0.58, 0.14 }, Waist = { 0, -50, 12 }, Neck = { 4, 30, 24 }, RS = { 50, 0, 62 }, Taut = 0 }), -- pulled half round by it
+	key(2.62, "inout", { Root = { -12, -60, 0 }, Move = { 0.2, -0.66, 0.2 }, Waist = { -28, -26, 2 }, Neck = { 0, 10, 10 }, RS = { 34, 0, 30 }, RE = { 30, 20 } }),
+	key(3, "inout", HAUL),
+})
+-- Turns his back half on you, takes the chain over his shoulder, runs, and slings the iron low along the ground.
+clip("CanvasDrag", "move", 0, {
+	key(0, "", HAUL),
+	key(0.5, "inout", { Root = { -20, -70, 0 }, Move = { 0.1, -0.7, 0.2 }, Waist = { -26, -30, 0 }, Neck = { 30, 60, 16 }, RS = { -34, 0, 36 }, RE = { 20, -20 }, RW = { -30, 0, 0 }, Off = 0, LS = { 64, 0, 10 }, LE = { 30, -30 }, LW = { 30, 0, 0 }, RF = { 0.3, 0, 0.8, 0, 50, 0 }, LF = { 0.16, 0, -0.6, 0, 8, 0 } }),
+	key(0.86, "out", { Root = { -24, -76, 0 }, Move = { 0.12, -0.84, 0.28 }, Waist = { -30, -34, 0 }, Neck = { 34, 68, 22 }, RS = { -42, 0, 38 }, Taut = 0.2 }),
+	key(1, "in", { Root = { -30, -40, 0 }, Move = { 0.02, -0.7, -0.1 }, Waist = { -22, -20, 0 }, Neck = { 36, 40, 12 }, RS = { 4, 0, 34 }, RE = { 14, -46 }, RW = { -20, 0, 0 }, RF = { 0.24, 0.2, 0.3, -30, 30, 0 }, Taut = 0.7 }),
+	key(1.36, "linear", { Root = { -30, 4, 0 }, Move = { 0, -0.66, -0.6 }, Waist = { -22, 4, 0 }, Neck = { 40, -6, 0 }, RS = { 60, 0, 6 }, RE = { 10, -50 }, RW = { -34, 0, 0 }, LS = { 10, 0, 34 }, RF = { 0.2, 0.06, -0.8, 6, 14, 0 }, LF = { 0.16, 0, -0.1, -40, 8, 0 }, Taut = 1 }),
+	key(2, "out", { Root = { -32, 22, 0 }, Move = { -0.06, -0.86, -0.82 }, Waist = { -30, 22, 0 }, Neck = { 46, -34, 0 }, RS = { 62, 0, -14 }, RE = { 8, -40 }, RW = { -30, 0, 0 }, RF = { 0.2, 0, -1.3, 0, 14, 0 }, LF = { 0.16, 0, 0.2, -50, 8, 0 }, LS = { -24, 0, 38 }, Taut = 0.8 }),
+	key(2.3, "settle", { Root = { -34, 26, 4 }, Move = { -0.06, -1.08, -0.88 }, Waist = { -38, 22, 5 }, Neck = { 30, -20, 12 }, LS = { 30, 0, 16 }, Taut = 0 }),
+	key(2.62, "inout", { Root = { -26, 10, 0 }, Move = { 0, -0.86, -0.6 }, Waist = { -34, 6, 0 }, Neck = { 14, 10, 16 }, RS = { 44, 0, 0 }, RE = { 26, -30 } }), -- finds the shaft again
+	key(3, "inout", HAUL),
+})
+-- Up over the head at the full length of the chain, and a long moment in which you can see the coals.
+clip("CanvasSlam", "move", 0, {
+	key(0, "", HAUL),
+	key(0.28, "inout", { Root = { -16, -20, 0 }, Move = { 0, -0.66, 0.16 }, Waist = { -26, -4, 0 }, Neck = { 22, 0, 10 }, RS = { 26, 0, 0 }, RE = { 26, -10 }, RW = { -30, 0, 0 } }),
+	key(0.6, "inout", { Root = { 10, -14, 0 }, Move = { 0, -0.06, 0.36 }, Waist = { 18, -6, 0 }, Neck = { -6, 10, 8 }, RS = { 150, 0, 4 }, RE = { 50, -4 }, RW = { -8, 0, 0 }, LF = { 0.16, 0, -0.55, 12, 10, 0 }, Taut = 0.75 }),
+	key(0.88, "out", { Root = { 13, -15, 0 }, Move = { 0, -0.04, 0.44 }, Waist = { 25, -7, 0 }, Neck = { 6, 10, 14 }, RS = { 158, 0, 3 }, RE = { 64, -4 }, RW = { 4, 0, 0 }, Taut = 0.55 }),
+	key(1, "in", { Root = { 4, -8, 0 }, Move = { 0, -0.1, 0.06 }, Waist = { 16, -4, 0 }, Neck = { 4, 6, 6 }, RS = { 142, 0, 2 }, RE = { 30, -4 }, RW = { -16, 0, 0 }, LF = { 0.18, 0.2, -0.85, 12, 10, 0 }, RF = { 0.24, 0, 0.7, -16, 44, 0 }, Taut = 1 }),
+	key(1.34, "linear", { Root = { -18, 0, 0 }, Move = { 0, -0.56, -0.44 }, Waist = { -28, 2, 0 }, Neck = { 30, 0, 0 }, RS = { 84, 0, -6 }, RE = { 10, -4 }, RW = { -66, 0, 0 }, LF = { 0.18, 0, -1.25, 0, 10, 0 }, RF = { 0.24, 0, 0.7, -32, 44, 0 }, Taut = 1 }),
+	key(1.72, "out", { Root = { -30, 4, 0 }, Move = { 0, -1.0, -0.62 }, Waist = { -44, 4, 0 }, Neck = { 46, -4, 0 }, RS = { 62, 0, -10 }, RE = { 8, -4 }, RW = { -50, 0, 0 }, RF = { 0.24, 0, 0.7, -46, 44, 0 }, Taut = 0.8 }),
+	key(2.05, "out", { Root = { -27, 4, 0 }, Move = { 0, -0.92, -0.6 }, RS = { 66, 0, -10 }, Taut = 0 }),
+	key(2.45, "settle", { Root = { -31, 4, 0 }, Move = { 0, -1.08, -0.6 }, Waist = { -46, 4, 0 }, Neck = { 26, 10, 14 }, RS = { 60, 0, -10 } }),
+	key(2.7, "inout", { Root = { -22, -8, 0 }, Move = { 0, -0.8, -0.3 }, Waist = { -32, 0, 0 }, Neck = { 18, 0, 14 }, RS = { 48, 0, -4 }, RE = { 26, -14 } }), -- heaves it loose
+	key(3, "inout", HAUL),
+})
+-- He lifts the light as high as he can, as he once wished somebody had, and lets it fall.
+clip("CanvasEmbers", "move", 0, {
+	key(0, "", HAUL),
+	key(0.24, "inout", { Root = { -14, -4, 0 }, Move = { 0, -0.7, 0.04 }, Waist = { -32, 0, 0 }, Neck = { -16, 0, 6 }, RS = { 34, 0, -6 }, RE = { 22, -6 }, RW = { -20, 0, 0 }, RF = { 0.3, 0, 0.15, 0, 26, 0 }, LF = { 0.28, 0, -0.1, 0, 22, 0 } }),
+	key(0.62, "inout", { Root = { 5, 0, 0 }, Move = { 0, -0.02, 0.06 }, Waist = { 12, 0, 0 }, Neck = { 26, 0, 6 }, RS = { 146, 0, 6 }, RE = { 22, -4 }, RW = { -92, 0, 0 }, Taut = 0.9 }),
+	key(0.9, "out", { Root = { 7, 0, 0 }, Move = { 0, 0.02, 0.08 }, Waist = { 15, 0, 0 }, Neck = { 34, 0, 3 }, RS = { 152, 0, 6 }, RE = { 14, -4 }, RW = { -96, 0, 0 }, Taut = 0.95 }),
+	key(1, "in", { Root = { 0, 0, 0 }, Move = { 0, -0.12, 0 }, Waist = { 4, 0, 0 }, Neck = { 14, 0, 0 }, RS = { 140, 0, 4 }, RE = { 24, -4 }, RW = { -80, 0, 0 }, Taut = 1 }),
+	key(1.4, "in", { Root = { -20, 0, 0 }, Move = { 0, -1.0, -0.14 }, Waist = { -34, 0, 0 }, Neck = { 14, 0, 0 }, RS = { 60, 0, 0 }, RE = { 14, -4 }, RW = { -50, 0, 0 }, RF = { 0.34, 0, 0.4, -30, 32, 0 }, Taut = 0.9 }),
+	key(2, "out", { Root = { -22, 0, 0 }, Move = { 0, -1.18, -0.16 }, Waist = { -40, 0, 0 }, Neck = { 0, 0, 0 }, RS = { 54, 0, 0 }, RE = { 16, -4 }, Taut = 0 }),
+	key(2.55, "inout", { Root = { -22, 0, 3 }, Move = { 0, -1.22, -0.12 }, Waist = { -44, 0, 4 }, Neck = { -16, 10, 12 } }), -- listens to where the sparks go
+	key(3, "inout", HAUL),
+})
+clip("Canvas.Stagger", "once", 0.7, {
+	key(0, "", HAUL),
+	key(0.18, "out", { Root = { 12, 16, 6 }, Move = { 0, -0.26, 0.4 }, Waist = { 16, 26, 10 }, Neck = { -20, 10, 22 }, RS = { 20, 0, 40 }, RE = { 36, 0 }, LS = { 60, 0, 44 }, LE = { 30, 0 }, Off = 0, RF = { 0.22, 0.12, 0.85, -10, 36, 0 }, LF = { 0.14, 0, -0.3, 14, 10, 0 } }),
+	key(0.5, "out", { Root = { -10, 6, 2 }, Move = { 0, -0.56, 0.52 }, Waist = { -28, 10, 4 }, Neck = { 6, -8, 18 }, RS = { 30, 0, 20 }, LS = { 50, 0, 6 }, RF = { 0.22, 0, 1.15, 0, 36, 0 }, LF = { 0.14, 0, -0.15, 0, 10, 0 } }),
+	key(1, "inout", HAUL),
+})
+clip("Canvas.Broken", "once", 1.6, { -- thrown back, then on his hands almost, feeling for the shaft
+	key(0, "", HAUL),
+	key(0.1, "out", { Root = { 14, -14, 0 }, Move = { 0.05, -0.2, 0.44 }, Waist = { 20, -12, 0 }, Neck = { -16, 10, 14 }, RS = { 50, 0, 66 }, RE = { 30, 0 }, LS = { 62, 0, 70 }, LE = { 30, 0 }, Off = 0, RF = { 0.24, 0.12, 0.85, -16, 38, 0 }, LF = { 0.16, 0, -0.35, 18, 10, 0 } }),
+	key(0.28, "inout", { Root = { -12, -8, 3 }, Move = { 0.06, -0.72, 0.6 }, Waist = { -30, -6, 4 }, Neck = { 0, 6, 10 }, RS = { 36, 0, 24 }, LS = { 50, 0, 16 }, RF = { 0.24, 0, 1.2, 0, 38, 0 }, LF = { 0.16, 0, -0.2, 0, 10, 0 } }),
+	key(0.5, "inout", { Root = { -24, -4, 0 }, Move = { 0.04, -0.98, 0.5 }, Waist = { -46, 0, 0 }, Neck = { 0, -20, 18 }, RS = { 64, 0, 10 }, RE = { 12, 0 }, LS = { 78, 0, -10 }, LE = { 14, -30 }, LW = { 30, 0, 0 } }),
+	key(0.72, "inout", { Waist = { -44, 8, 0 }, Neck = { 0, 18, 18 }, LS = { 74, 0, 22 }, Move = { 0.02, -0.92, 0.5 } }),
+	key(1, "inout", HAUL),
+})
+-- He sits down by the basket like somebody who has got home, and leans his head towards it.
+local WARM: Parts = {
+	Root = { -6, 0, 0 }, Move = { 0, -1.42, 0.1 }, Waist = { -24, 0, 4 }, Neck = { -22, 8, 16 },
+	RS = { 46, 0, 4 }, RE = { 18, -10 }, RW = { -56, 0, 0 }, LS = { 66, 0, -6 }, LE = { 16, -30 }, LW = { 50, 0, 0 }, Off = 0,
+	RF = { 0.08, 0.38, 2.5, -172, 8, 6 }, LF = { 0.1, 0.38, 2.44, -172, 8, 6 }, Tumble = 0, Spin = 0, Taut = 0, Lay = 0,
+}
+clip("Canvas.Dead", "once", 3.8, {
+	key(0, "", HAUL),
+	key(0.1, "out", { Root = { 6, -8, 4 }, Move = { 0, -0.3, 0.3 }, Waist = { 8, -4, 6 }, Neck = { 0, 10, 16 }, RS = { 30, 0, 16 }, LS = { 40, 0, 20 }, Off = 0 }),
+	key(0.26, "inout", { Root = { -10, 0, -2 }, Move = { 0, -0.7, 0.1 }, Waist = { -20, 0, -3 }, Neck = { 6, -10, 8 }, RS = { 40, 0, 6 }, LS = { 54, 0, 4 } }),
+	key(0.42, "in", with(WARM, { Waist = { -14, 0, 0 }, Neck = { 4, 0, 6 }, LS = { 40, 0, 10 } })),
+	key(0.48, "out", { Move = { 0, -1.36, 0.1 }, Waist = { -10, 0, 0 } }),
+	key(0.7, "inout", { Move = { 0, -1.42, 0.1 }, Waist = { -20, 0, 0 }, Neck = { 2, -12, 18 }, LS = { 74, 0, -4 } }), -- the hand finds the warmth
+	key(1, "inout", WARM),
+})
+clip("Canvas.Rest", "loop", 6, { key(0, "", WARM), key(0.5, "", { Waist = { -27, 0, 4 }, Neck = { -20, 10, 17 } }), key(1, "", WARM) }, true)
+clip("Canvas.Kneel", "loop", 6, { key(0, "", WARM), key(0.5, "", { Waist = { -27, 0, 4 }, Neck = { -20, 10, 17 } }), key(1, "", WARM) }, true)
+
+------------------------------------------------------------------------------------------
+-- Talking. `Listen` is a person standing in their own way; `Talk` is the same person with small gestures on top.
+------------------------------------------------------------------------------------------
+type Beat = { t: number, p: Parts }
+local function talker(owner: string, seconds: number, base: Parts, beats: { Beat }, shift: Parts, idle: Parts)
+	local rest: Key = key(1, "", base)
+	local listen = { key(0, "", base), key(0.3, "", shift), key(0.66, "", with(base, idle)), rest }
+	clip(owner .. "Listen", "loop", 6.4, listen, true)
+	if owner ~= "" then
+		clip(owner .. "Stand", "loop", 6.4, listen, true)
+	end
+	local talk = { key(0, "", base) }
+	for _, b in beats do
+		table.insert(talk, key(b.t, "", with(base, b.p)))
+	end
+	table.insert(talk, rest)
+	clip(owner .. "Talk", "loop", seconds, talk, true)
+end
+local EMPTY: Parts = with(STAND, { RS = { 2, -6, 8 }, RE = { 16, -8 }, RW = { 0, 0, 0 }, Neck = { -2, 0, 0 }, Taut = 0, Lay = 0 })
+gait("None.Walk", { stride = 4.4, duty = 0.6, lift = 0.26, heel = 16, push = 38, drop = 0.1, bob = 0.045, bobAt = 0.04, sway = 0.07, hips = 7, twist = 11, width = -0.06, toes = 7, arms = 19, bend = 8, pose = with(WALK_ARMS, { RS = { 3, -6, 8 }, RW = { 0, 0, 0 } }), center = 0.02 })
+
+-- Whoever has no manner of their own (Ylva with the axe held low, Hallvard).
+talker("", 7, with(STAND, { Neck = { -2, 0, 0 } }), {
+	{ t = 0.12, p = { Neck = { 5, 3, 2 }, Waist = { -3, 2, 2 }, LS = { 14, 6, 9 }, LE = { 40, 20 } } },
+	{ t = 0.26, p = { Neck = { -5, -2, 0 }, LS = { 24, 0, 10 }, LE = { 58, -30 } } },
+	{ t = 0.42, p = { Neck = { 3, -7, -2 }, Waist = { -4, -2, 0 }, LS = { 18, 0, 8 }, LE = { 46, -10 } } },
+	{ t = 0.6, p = { Neck = { -7, 4, 0 }, LS = { 6, 6, 8 }, LE = { 24, 10 } } },
+	{ t = 0.8, p = { Neck = { 2, 6, 3 }, Waist = { -4, 0, 1 }, LS = { 10, 6, 9 }, LE = { 32, 10 } } },
+}, { Neck = { -3, 4, 3 }, Waist = { -4, 0, 2 }, LS = { 4, 6, 9 } }, { Neck = { -6, -3, 0 }, Move = { -0.03, -0.06, 0 }, Root = { 0, -2, 1 } })
+
+-- Asgrim stoops, one hand in the seed pouch, and turns the other up as if weighing grain in it.
+local ASGRIM = with(EMPTY, { Root = { -3, 4, 0 }, Move = { 0, -0.12, 0.04 }, Waist = { -13, 4, 0 }, Neck = { 8, -4, -4 }, RS = { 8, 34, 4 }, RE = { 62, 0 }, RW = { -14, 0, 0 }, LS = { 10, 0, 8 }, LE = { 34, 10 } })
+talker("Asgrim.", 8.4, ASGRIM, {
+	{ t = 0.1, p = { Neck = { 12, -2, -6 }, LS = { 30, 0, 6 }, LE = { 58, -50 } } },
+	{ t = 0.22, p = { Neck = { 4, -6, -3 }, LS = { 36, 0, 14 }, LE = { 62, -70 }, Waist = { -15, 6, 0 } } },
+	{ t = 0.3, p = { Neck = { 10, 0, -6 }, LS = { 33, 0, 14 }, LE = { 68, -70 } } }, -- weighs it
+	{ t = 0.46, p = { Neck = { -4, -22, -2 }, LS = { 18, 0, 8 }, LE = { 44, -10 } } }, -- looks at the ground instead
+	{ t = 0.6, p = { Neck = { 0, -18, 0 }, LS = { 12, 0, 8 } } },
+	{ t = 0.76, p = { Neck = { 14, -2, -7 }, LS = { 26, 52, 0 }, LE = { 112, 0 }, Waist = { -11, 2, 0 } } }, -- hand to his chest
+	{ t = 0.88, p = { Neck = { 8, -4, -4 }, LS = { 24, 52, 0 }, LE = { 110, 0 } } },
+}, { Neck = { 4, -6, -9 }, Waist = { -15, 3, 0 }, RS = { 10, 34, 5 }, RE = { 57, 0 } }, { Neck = { 0, 2, -3 }, Move = { 0.04, -0.13, 0.04 }, Waist = { -14, 5, 1 } })
+
+-- Thyra keeps rubbing one hand with the other. She sways a very little, and catches herself.
+local THYRA = with(EMPTY, { Root = { -1, 0, 0 }, Move = { 0.03, -0.06, 0 }, Waist = { -7, 0, 0 }, Neck = { -4, 0, 2 }, RS = { 24, 44, -2 }, RE = { 78, 0 }, LS = { 28, 44, -2 }, LE = { 70, 0 } })
+talker("Thyra.", 7.6, THYRA, {
+	{ t = 0.1, p = { Neck = { 4, 2, 2 }, RS = { 30, 46, -2 }, LS = { 24, 43, -2 } } },
+	{ t = 0.22, p = { Neck = { 0, -4, 0 }, RS = { 21, 43, -2 }, LS = { 32, 46, -2 } } },
+	{ t = 0.38, p = { Neck = { 2, 4, 0 }, RS = { 26, 2, 10 }, RE = { 62, -50 }, LS = { 26, 42, -2 }, LE = { 64, 0 } } }, -- one hand opens, flat
+	{ t = 0.5, p = { Neck = { -6, 6, 0 }, RS = { 21, 0, 12 }, RE = { 54, -50 }, LS = { 26, 42, -2 }, LE = { 64, 0 } } },
+	{ t = 0.68, p = { Neck = { -14, -6, 6 }, Waist = { -10, 0, 2 }, Move = { 0.08, -0.08, 0 } } }, -- nearly asleep on the word
+	{ t = 0.76, p = { Neck = { 5, 0, 0 }, Waist = { -4, 0, 0 } } },
+}, { Neck = { -9, 2, 5 }, Waist = { -9, 0, 2 }, Move = { 0.08, -0.08, 0 }, RS = { 28, 45, -2 }, LS = { 25, 44, -2 } }, { Neck = { -16, -2, 6 }, Waist = { -10, 0, -1 }, Move = { -0.02, -0.08, 0 } })
+
+-- Orm stands wide and talks with his shoulders. The left hand never leaves the stick for long.
+local ORM = with(EMPTY, { Root = { 2, -4, 0 }, Move = { 0, -0.06, 0.02 }, Waist = { 3, 0, 0 }, Neck = { 0, 4, 3 }, RS = { 4, 0, 20 }, RE = { 50, 50 }, LS = { 6, 22, 5 }, LE = { 46, 0 }, RF = { 0.16, 0, 0.05, 0, 20, 0 }, LF = { 0.16, 0, -0.05, 0, 18, 0 } })
+talker("Orm.", 6.8, ORM, {
+	{ t = 0.09, p = { Neck = { 8, 6, 5 }, RS = { 30, 0, 24 }, RE = { 62, -50 }, Waist = { 6, 4, 0 } } }, -- arm out: what can you do
+	{ t = 0.2, p = { Neck = { 4, 10, 8 }, RS = { 36, 0, 38 }, RE = { 54, -70 }, Waist = { 7, 6, -2 } } },
+	{ t = 0.29, p = { Neck = { 9, 4, 4 }, RS = { 34, 0, 36 }, RE = { 60, -70 } } },
+	{ t = 0.45, p = { Neck = { 2, -8, -4 }, RS = { 16, 46, 6 }, RE = { 78, 0 }, Waist = { 5, -4, 0 }, Move = { 0, -0.09, 0.02 } } }, -- pats his own belly, laughs
+	{ t = 0.52, p = { Neck = { 8, -6, -4 }, RS = { 12, 46, 8 }, RE = { 72, 0 }, Waist = { 8, -4, 0 } } },
+	{ t = 0.59, p = { Neck = { 3, -6, -3 }, RS = { 16, 46, 6 }, RE = { 78, 0 }, Waist = { 4, -4, 0 } } },
+	{ t = 0.78, p = { Neck = { -16, 16, 0 }, Waist = { -3, 2, 0 }, LS = { 12, 26, 3 }, LE = { 42, 0 } } }, -- looks down at the stick
+	{ t = 0.88, p = { Neck = { -14, 14, 0 }, Waist = { -3, 2, 0 }, LS = { 12, 26, 3 }, LE = { 45, 0 } } },
+}, { Neck = { 3, 8, 6 }, Waist = { 5, 2, 0 }, RS = { 6, 0, 21 } }, { Neck = { -8, 10, 0 }, Waist = { 1, 0, 0 }, Move = { -0.04, -0.07, 0.02 } })
+
+-- Aud stands square with the mallet hanging. She spends her movements as she spends pegs.
+local AUD = with(STAND, { Root = { 0, 0, 0 }, Move = { 0, -0.04, 0 }, Waist = { -2, 0, 0 }, Neck = { -1, 0, 0 }, RS = { 4, -6, 9 }, RE = { 12, -6 }, RW = { -58, 0, 0 }, LS = { 2, 4, 7 }, LE = { 12, 8 }, RF = { 0.1, 0, 0.04, 0, 12, 0 }, LF = { 0.1, 0, -0.04, 0, 12, 0 } })
+talker("Aud.", 8.8, AUD, {
+	{ t = 0.12, p = { Neck = { 2, 0, 0 } } },
+	{ t = 0.24, p = { Neck = { -3, 0, 0 }, Waist = { -3, 0, 0 } } },
+	{ t = 0.42, p = { Neck = { 0, 26, 0 }, RS = { 30, 0, 12 }, RE = { 20, -6 }, RW = { -30, 0, 0 }, Waist = { -2, -6, 0 } } }, -- points with the mallet, at the gate
+	{ t = 0.52, p = { Neck = { 0, 28, 0 }, RS = { 32, 0, 12 }, RE = { 18, -6 }, RW = { -28, 0, 0 }, Waist = { -2, -6, 0 } } },
+	{ t = 0.68, p = { Neck = { 0, 0, 0 } } },
+	{ t = 0.84, p = { Neck = { -2, 0, 5 }, Waist = { -2, 2, 0 } } },
+}, { Neck = { -1, 0, 2 }, Waist = { -3, 0, 0 }, RS = { 5, -6, 10 } }, { Neck = { 0, -4, 0 }, Move = { 0.03, -0.05, 0 } })
+
+-- What each body has in its hands when nobody has said otherwise.
+local CARRIES: { [string]: string } = { Hallvard = "Oar", Guard = "Spear", Canvas = "Chain", Aud = "Mallet", Asgrim = "None", Thyra = "None", Orm = "None" }
+function Clips.weaponOf(rig: string): string
+	return CARRIES[rig] or "Axe"
+end
 
 return Clips

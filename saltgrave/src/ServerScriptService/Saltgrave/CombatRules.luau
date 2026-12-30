@@ -44,7 +44,7 @@ export type Answer = "Start" | "Queue" | "Reject"
 function CombatRules.answer(state: Types.State, remaining: number, stamina: number, needsStamina: boolean): Answer
 	if state == "Idle" or state == "Block" then
 		return if needsStamina and stamina <= 0 then "Reject" else "Start"
-	elseif state == "Dead" or state == "Rest" or state == "Scene" then
+	elseif state == "Dead" or state == "Yield" or state == "Rest" or state == "Scene" then
 		return "Reject"
 	end
 	return if remaining <= CombatRules.Buffer then "Queue" else "Reject"
@@ -81,6 +81,7 @@ export type Defence = {
 	poise: number,
 	maxPoise: number,
 	stats: Types.Stats?,
+	yields: boolean?, -- living: beaten, they kneel instead of dying
 }
 
 export type Outcome = {
@@ -89,14 +90,14 @@ export type Outcome = {
 	hp: number,
 	stamina: number,
 	poise: number,
-	victimState: ("Stagger" | "Broken" | "Dead")?,
+	victimState: ("Stagger" | "Broken" | "Dead" | "Yield")?,
 	victimSeconds: number,
 	attackerBroken: boolean,
 }
 
 -- nil: the blow does not touch this victim at all.
 function CombatRules.resolve(power: number, move: Types.Move, d: Defence): Outcome?
-	if d.state == "Dead" or d.state == "Scene" or d.state == "Rest" or d.hp <= 0 then
+	if d.state == "Dead" or d.state == "Yield" or d.state == "Scene" or d.state == "Rest" or d.hp <= 0 then
 		return nil
 	end
 	local out: Outcome = {
@@ -142,8 +143,13 @@ function CombatRules.resolve(power: number, move: Types.Move, d: Defence): Outco
 	out.damage = math.max(1, math.floor(damage + 0.5))
 	out.hp = math.max(0, d.hp - out.damage)
 	if out.hp <= 0 then
-		out.result = "Killed"
-		out.victimState = "Dead"
+		if d.yields then
+			-- The blow counts as what it was. Nobody is killed.
+			out.victimState = "Yield"
+		else
+			out.result = "Killed"
+			out.victimState = "Dead"
+		end
 		out.victimSeconds = 0
 	end
 	return out

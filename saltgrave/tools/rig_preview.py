@@ -3,7 +3,9 @@
 
     python3 tools/rig_preview.py out.png --turn Ylva Draugr           # rest pose from four sides
     python3 tools/rig_preview.py out.png --clips Ylva:Light1 Hallvard:BossSlam [--at 0,.6,1,1.5,2,2.5,3] [--view side]
-    options: --weapon Oar  --cell 260x320  --zoom 1.0  --cols N
+    python3 tools/rig_preview.py out.jpg --faces [Orm Aud ...]        # face close-ups, straight on and from the side
+    options: --weapon Oar  --cell 260x320  --zoom 1.0  --cols N  --yaws 0,35,90,180
+A guard of another hall is Guard_Hollowness or Guard_Ternholt. A chain is swung from the start of the clip, as in play.
 Poses come from Lune (tools/clip_dump.luau), drawing from three.js in headless Chromium.
 """
 from __future__ import annotations
@@ -11,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from builder.rbxlx import CF, cf  # noqa: E402
+from builder.blocky_halls import guard  # noqa: E402
 from builder.rigs import build_rigs, build_weapons, parts_of  # noqa: E402
 
 LUNE = os.environ.get("LUNE") or shutil.which("lune") or "lune"
@@ -58,19 +62,38 @@ D.cells.forEach((c,n)=>{
  const r=D.rigs[c.rig],w={HumanoidRootPart:M([0,r.root,0,1,0,0,0,1,0,0,0,1])};
  for(const j of r.joints){const m=w[j.p].clone().multiply(M(j.c0));if(c.pose&&c.pose[j.n])m.multiply(M(c.pose[j.n]));w[j.c]=m.multiply(M(j.c1).invert())}
  for(const p of r.parts){const m=w[p.b].clone().multiply(M(p.l)).scale(new T.Vector3(...p.z));const o=new T.Mesh(G[p.s],mat(p.c,p.m));o.matrixAutoUpdate=false;o.matrix.copy(m);o.castShadow=o.receiveShadow=true;S.add(o)}
- const k=r.root/3,z=9.5*k/D.zoom,a=c.yaw*Math.PI/180,C=new T.PerspectiveCamera(40,cw/ch,.1,200),ty=(c.ty??2.7)*k;
- C.position.set(-Math.sin(a)*z,ty+1.2*k,-Math.cos(a)*z);C.lookAt(0,ty,0);
+ const k=r.root/3,z=9.5*k/(c.zoom??D.zoom),a=c.yaw*Math.PI/180,C=new T.PerspectiveCamera(40,cw/ch,.1,200),ty=(c.ty??2.7)*k;
+ C.position.set(-Math.sin(a)*z,ty+(c.up??1.2)*k,-Math.cos(a)*z);C.lookAt(0,ty,0);
  const x=(n%cols)*cw,y=Math.floor(n/cols)*ch;R.setViewport(x,H-y-ch,cw-1,ch-1);R.setScissor(x,H-y-ch,cw-1,ch-1);R.render(S,C);
  const l=document.createElement('div');l.style.left=x+5+'px';l.style.top=y+3+'px';l.textContent=c.label;document.body.append(l)});
 window.ready=true;
 </script>"""
 
 
-def rig_data(weapon=None):
+WEAPONS = dict(Hallvard="Oar", Guard="Spear", Canvas="Chain", Aud="Mallet", Asgrim="None", Thyra="None", Orm="None")  # Clips.weaponOf
+
+
+def all_rigs(halls=False):
+    out = build_rigs().children
+    if halls:
+        for hall in ("Hollowness", "Ternholt"):
+            g = guard(hall)
+            g.name = f"Guard_{hall}"
+            out.append(g)
+    return out
+
+
+def move_times():
+    """Move id -> windup, active, recover, from Moves.luau."""
+    text = (ROOT / "src/ReplicatedStorage/Saltgrave/Moves.luau").read_text()
+    return {m[1]: [float(m[i]) for i in (2, 3, 4)] for m in re.finditer(r'= move\("(\w+)", ([\d.]+), ([\d.]+), ([\d.]+)', text)}
+
+
+def rig_data(weapon=None, halls=False):
     """Rigs as plain numbers. Every joint C0/C1 and every part relative to the limb it follows."""
     out = {}
     weapons = {m.name: m for m in build_weapons().children}
-    for m in build_rigs().children:
+    for m in all_rigs(halls):
         ps = parts_of(m)
         joints, handle = [], m.find("Weapon") and m.find("Weapon")["PrimaryPart"]
         if m.name == "Ylva":
@@ -78,10 +101,11 @@ def rig_data(weapon=None):
             handle = w["PrimaryPart"]
             ps = ps + parts_of(w)
         by_id = {id(p): p for p in ps}
+        called = lambda p: "Handle" if p is handle else p.name  # noqa: B023,E731
         for p in ps:
             for j in p.children:
                 if j.cls == "Motor6D":
-                    joints.append(dict(n=j.name, p=j["Part0"].name, c=j["Part1"].name, c0=j["C0"].p + j["C0"].r, c1=j["C1"].p + j["C1"].r))
+                    joints.append(dict(n=j.name, p=called(j["Part0"]), c=called(j["Part1"]), c0=j["C0"].p + j["C0"].r, c1=j["C1"].p + j["C1"].r))
         if m.name == "Ylva":
             c0, c1 = m.find("RightHand").find("Grip")["CFrame"], handle.find("Grip")["CFrame"]
             joints.append(dict(n="WeaponGrip", p="RightHand", c="Handle", c0=c0.p + c0.r, c1=c1.p + c1.r))
@@ -102,21 +126,22 @@ def rig_data(weapon=None):
             mesh = p.find("Mesh")
             size = tuple(a * b for a, b in zip(p["Size"], mesh["Scale"])) if mesh else p["Size"]
             shape = "Ball" if mesh else {"WedgePart": "Wedge"}.get(p.cls, p.props.get("Shape", "Block"))
-            parts.append(dict(b=bone.name, l=l.p + l.r, z=size, s=shape, c="%d,%d,%d" % p["Color"], m=p["Material"]))
+            parts.append(dict(b=called(bone), l=l.p + l.r, z=size, s=shape, c="%d,%d,%d" % p["Color"], m=p["Material"]))
             gui = p.find("Face")
             for i, f in enumerate(gui.children if gui else ()):  # the drawn face, as thin plates in front of the head
                 (_, x, _, y), (_, w, _, h) = f["Position"], f["Size"]
                 a, (sx, sy, sz) = gui["CanvasSize"][0], p["Size"]
                 c = l * cf((0.5 - x / a) * sx, (0.5 - y / a) * sy, -sz / 2 - 0.004 * (i + 1), 0, 0, f["Rotation"])
                 corner = f.find("Corner")
-                parts.append(dict(b=bone.name, l=c.p + c.r, z=(w / a * sx, h / a * sy, 0.004), s="Ball" if corner and corner["TopLeftRadius"][0] >= 0.35 else "Block",
+                parts.append(dict(b=called(bone), l=c.p + c.r, z=(w / a * sx, h / a * sy, 0.004), s="Ball" if corner and corner["TopLeftRadius"][0] >= 0.35 else "Block",
                                   c="%d,%d,%d" % f["BackgroundColor3"], m="Fabric"))
         hum = m.find("Humanoid")
-        off = handle.find("OffGrip")
+        at = lambda part, name: part.find(name)["CFrame"].p if part is not None and part.find(name) else None  # noqa: E731
+        basket = next((p for p in ps if p.name == "Basket"), None)
         out[m.name] = dict(root=hum["HipHeight"] + m["PrimaryPart"]["Size"][1] / 2, joints=order, parts=parts,
-                           weapon=(weapon or "Axe") if m.name == "Ylva" else "Oar" if m.name == "Hallvard" else "Axe",
-                           off=off["CFrame"].p, tip=handle.find("TrailA")["CFrame"].p,
-                           foot=dict(size=m.find("RightFoot")["Size"]))
+                           weapon=(weapon or "Axe") if m.name == "Ylva" else WEAPONS.get(m.name.split("_")[0], "Axe"),
+                           off=at(handle, "OffGrip"), tip=at(handle, "TrailA") or at(handle, "ChainRoot"), end=at(basket, "TrailA"),
+                           gripR=m.find("RightHand").find("Grip")["CFrame"].p, foot=dict(size=m.find("RightFoot")["Size"]))
     return out
 
 
@@ -148,6 +173,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--turn", nargs="*")
+    ap.add_argument("--faces", nargs="*")
+    ap.add_argument("--yaws", default="0,35,90,180")
     ap.add_argument("--dump", action="store_true", help="write the rig numbers as JSON, for tests/test_clips.luau")
     ap.add_argument("--clips", nargs="*")
     ap.add_argument("--at", default="0,.5,1,1.5,2,2.5,3")
@@ -158,7 +185,7 @@ def main():
     ap.add_argument("--cols", type=int)
     ap.add_argument("--ty", type=float, default=2.7)
     a = ap.parse_args()
-    rigs = rig_data(a.weapon)
+    rigs = rig_data(a.weapon, not a.dump)
     if a.dump:
         rigs["YlvaOar"] = rig_data("Oar")["Ylva"]
         for r in rigs.values():
@@ -172,12 +199,23 @@ def main():
     views = [yaws.get(v) if v in yaws else float(v) for v in a.view.split(",")]
     cells = []
     if a.turn is not None:
-        for n in a.turn or rigs:
-            cells += [dict(rig=n, yaw=y, label=f"{n} {y}", ty=a.ty) for y in (0, 35, 90, 180)]
+        names, turns = a.turn or list(rigs), [float(y) for y in a.yaws.split(",")]
+        idle = [n for n in names if rigs[n]["weapon"] == "Chain"]  # only hangs right when it is swung
+        got = dict(zip(idle, poses(rigs, [dict(rig=n, clip="Stand", t=0.0) for n in idle]))) if idle else {}
+        for n in names:
+            cells += [dict(rig=n, yaw=y, label=f"{n.replace('_', ' of ')} {y:g}", ty=a.ty, **(dict(pose=got[n]) if n in got else {})) for y in turns]
+        cols = a.cols or len(turns)
+    elif a.faces is not None:
+        for n in a.faces or [n for n in rigs if "_" not in n]:
+            cells += [dict(rig=n, yaw=y, label=n if y == 0 else "", ty=5.25, up=0.15, zoom=3.3) for y in (0, 38)]
         cols = a.cols or 4
     else:
         ts = [float(t) for t in a.at.split(",")]
         want = [dict(rig=c.split(":")[0], clip=c.split(":")[1], t=t) for c in a.clips for t in ts]
+        times = move_times()
+        for w in want:
+            if w["clip"] in times:
+                w["times"] = times[w["clip"]]
         got = poses(rigs, want)
         for i, w in enumerate(want):
             cells += [dict(rig=w["rig"], yaw=y, label=f"{w['rig']} {w['clip']} {w['t']:g}", pose=got[i], ty=a.ty) for y in views]

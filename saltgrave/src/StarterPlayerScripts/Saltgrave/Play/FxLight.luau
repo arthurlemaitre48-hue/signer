@@ -292,6 +292,16 @@ function FxLight.start()
 		baseSaturation, baseContrast, baseBrightness, baseTint = g.Saturation, g.Contrast, g.Brightness, g.TintColor
 	end
 
+	Workspace:GetAttributeChangedSignal("Chapter"):Connect(function()
+		-- The old world's lights are gone from here. Find the new ones at once, and again as more arrive.
+		table.clear(shafts)
+		table.clear(flames)
+		table.clear(embers)
+		for _, inst in CollectionService:GetTagged("LightShaft") do
+			addShaft(inst)
+		end
+		nextScan = 0
+	end)
 	CollectionService:GetInstanceAddedSignal("LightShaft"):Connect(addShaft)
 	for _, inst in CollectionService:GetTagged("LightShaft") do
 		addShaft(inst)

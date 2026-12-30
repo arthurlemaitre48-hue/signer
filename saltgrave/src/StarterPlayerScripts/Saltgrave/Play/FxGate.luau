@@ -1,8 +1,10 @@
 --!strict
--- The fog that closes the shipgrave, and the cold that comes off Hallvard once he stops holding it in.
+-- The fog that closes a boss ground, the cold that comes off Hallvard once he stops holding it in,
+-- and the timber gates of the halls.
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
+local FxCanvas = require(script.Parent.FxCanvas)
 local FxFeel = require(script.Parent.FxFeel)
 local FxPool = require(script.Parent.FxPool)
 local Sfx = require(script.Parent.Parent.Sound.Sfx)
@@ -92,6 +94,108 @@ local function chill(model: Model, second: boolean)
 	end
 end
 
+-- Hall gates ---------------------------------------------------------------
+-- The server takes the blocking part out of the way; the leaves follow it here.
+type Leaf = { part: BasePart, shut: CFrame, hinge: CFrame, side: number, bits: { { part: BasePart, at: CFrame } } }
+type Hall = { gate: Instance, model: Model, leaves: { Leaf }, amount: number, open: boolean }
+local halls: { [string]: Hall } = {}
+local HALLS = { "Kaldvik", "Hollowness", "Ternholt" }
+local SWING, OPENED = 2.6, math.rad(104)
+
+local function leafOf(model: Model, name: string, side: number, middle: Vector3): Leaf?
+	local part = model:FindFirstChild(name, true)
+	if not part or not part:IsA("BasePart") then
+		return nil
+	end
+	-- The post is at the outer edge: the long side that lies away from the middle.
+	local along = if part.Size.X >= part.Size.Z then Vector3.new(part.Size.X / 2, 0, 0) else Vector3.new(0, 0, part.Size.Z / 2)
+	local a, b = part.CFrame * along, part.CFrame * -along
+	local post: Vector3 = if (a - middle).Magnitude > (b - middle).Magnitude then along else -along
+	local bits = {}
+	for _, d in part:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(bits, { part = d, at = part.CFrame:ToObjectSpace(d.CFrame) })
+		end
+	end
+	local pin = part:FindFirstChild("Hinge")
+	if pin and pin:IsA("Attachment") then
+		post = pin.Position
+	end
+	return { part = part, shut = part.CFrame, hinge = CFrame.new(post), side = side, bits = bits }
+end
+
+local function gateOpen(gate: Instance): boolean
+	return not gate:IsDescendantOf(Workspace) or (gate:IsA("BasePart") and not gate.CanCollide)
+end
+
+local function pose(h: Hall)
+	local k = h.amount
+	-- Heavy at first, then its own weight carries it, and it settles against the post.
+	local turned = OPENED * (k * k * (3 - 2 * k))
+	for _, leaf in h.leaves do
+		local at = leaf.shut * leaf.hinge * CFrame.Angles(0, turned * leaf.side, 0) * leaf.hinge:Inverse()
+		leaf.part.CFrame = at
+		for _, bit in leaf.bits do
+			bit.part.CFrame = at * bit.at
+		end
+	end
+end
+
+local function findHalls()
+	local world = Workspace:FindFirstChild("World")
+	local markers, props = world and world:FindFirstChild("Markers"), world and world:FindFirstChild("Props")
+	if not markers or not props then
+		return
+	end
+	for _, name in HALLS do
+		local gate = markers:FindFirstChild("Gate_" .. name)
+		local model = props:FindFirstChild("HallGate_" .. name, true)
+		if halls[name] or not gate or not model or not model:IsA("Model") then
+			continue
+		end
+		local l, r = model:FindFirstChild("LeafL", true), model:FindFirstChild("LeafR", true)
+		if l and r and l:IsA("BasePart") and r:IsA("BasePart") then
+			local middle = (l.Position + r.Position) / 2
+			local one, two = leafOf(model, "LeafL", 0, middle), leafOf(model, "LeafR", 0, middle)
+			if one and two then
+				-- Both leaves swing to the same side, square to the line between the two posts.
+				local up = Vector3.yAxis
+				local across = up:Cross((two.shut * two.hinge).Position - (one.shut * one.hinge).Position)
+				for _, leaf in { one, two } do
+					local arm = middle - (leaf.shut * leaf.hinge).Position
+					leaf.side = if up:Cross(arm):Dot(across) >= 0 then 1 else -1
+				end
+				local open = gateOpen(gate)
+				local h: Hall = { gate = gate, model = model, leaves = { one, two }, amount = if open then 1 else 0, open = open }
+				halls[name] = h
+				if open then
+					pose(h)
+				end
+			end
+		end
+	end
+end
+
+local function swing(dt: number)
+	for name, h in halls do
+		if not h.model:IsDescendantOf(Workspace) then
+			halls[name] = nil
+			continue
+		end
+		local open = gateOpen(h.gate)
+		if open ~= h.open then
+			h.open = open
+			Sfx.play("gate_timber", h.leaves[1].part)
+		end
+		local goal = if open then 1 else 0
+		if h.amount ~= goal then
+			local step = dt / SWING
+			h.amount = if goal > h.amount then math.min(goal, h.amount + step) else math.max(goal, h.amount - step)
+			pose(h)
+		end
+	end
+end
+
 local function find()
 	local world = Workspace:FindFirstChild("World")
 	local markers = world and world:FindFirstChild("Markers")
@@ -101,16 +205,34 @@ local function find()
 	end
 end
 
+-- Another world: let go of everything that stood in the old one.
+local function forget()
+	gate = nil
+	closed = false
+	table.clear(layers)
+	table.clear(halls)
+	if wall then
+		wall:Destroy()
+		wall = nil
+	end
+end
+
 function FxGate.start()
+	Workspace:GetAttributeChangedSignal("Chapter"):Connect(forget)
 	find()
 end
 
-function FxGate.update(_dt: number)
+function FxGate.update(dt: number)
 	local now = os.clock()
+	swing(dt)
 	if now < nextLook then
 		return
 	end
 	nextLook = now + 0.15
+	findHalls()
+	if gate and not gate:IsDescendantOf(Workspace) then
+		forget()
+	end
 	if gate then
 		follow()
 	else
@@ -118,7 +240,11 @@ function FxGate.update(_dt: number)
 	end
 	for _, inst in CollectionService:GetTagged("Combatant") do
 		if inst:IsA("Model") and inst:GetAttribute("IsBoss") == true then
-			chill(inst, inst:GetAttribute("Phase") == 2)
+			if inst:GetAttribute("Rig") == "Canvas" then
+				FxCanvas.kindle(inst, inst:GetAttribute("Phase") == 2 or inst:GetAttribute("Burning") == true)
+			else
+				chill(inst, inst:GetAttribute("Phase") == 2)
+			end
 		end
 	end
 end

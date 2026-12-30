@@ -8,6 +8,7 @@ export type ActorCue = {
 	rig: string, -- model in ReplicatedStorage.ActorRigs
 	marker: string,
 	pose: string, -- ActorPose
+	step: { number }?, -- x, y, z from the marker, and degrees turned: for people the world has no mark for
 }
 
 local FERRY = "{name}"
@@ -23,7 +24,7 @@ local function ending(id: string, farewell: { Types.SceneLine }): Types.Scene
 	return {
 		id = id,
 		title = "Three Jarls",
-		subtitle = "The next chapter, still to be told",
+		subtitle = "The ferry waits at the Landing",
 		skippable = true,
 		shots = {
 			{ from = "End_1A", to = "End_1B", fov = 40, fade = true, lines = farewell },
@@ -33,6 +34,59 @@ local function ending(id: string, farewell: { Types.SceneLine }): Types.Scene
 					say(FERRY, "In his coat was a grain order with three seals. Kaldvik, Hollowness, Ternholt."),
 					say(FERRY, "By noon three riders had come. Each told me to ask the other two."),
 					say(FERRY, "I let them wait. I went to the boy first.", 1),
+				},
+			},
+		},
+	}
+end
+
+-- The first landing on the outer shore. Only the memory in the middle belongs to one person.
+local function arrival(id: string, subtitle: string, memory: { Types.SceneLine }): Types.Scene
+	local second = { say(FERRY, "Between them there are four stony fields and a gate. That is Aud's.") }
+	for _, l in memory do
+		table.insert(second, l)
+	end
+	return {
+		id = id,
+		title = "Three Jarls",
+		subtitle = subtitle,
+		skippable = true,
+		shots = {
+			{
+				from = "Row_1A", to = "Row_1B", fov = 50, fade = true,
+				lines = {
+					say(FERRY, "Three halls stand past the skerries, near enough to count each other's smoke."),
+					say(FERRY, "I had the grain order inside my coat. Three seals, so three doors to knock at."),
+				},
+			},
+			{ from = "Row_2A", to = "Row_2B", fov = 42, lines = second },
+		},
+	}
+end
+
+-- He is out of the canvas. Then somebody at a gate, who has only one question.
+local function crossing(id: string, atTheGate: string): Types.Scene
+	return {
+		id = id,
+		title = "The Burning Hall",
+		subtitle = "The next chapter, still to be told",
+		skippable = true,
+		shots = {
+			{
+				from = "End2_1A", to = "End2_1B", fov = 40, fade = true,
+				lines = {
+					say(FERRY, "I cut the stitches by his mouth first. Then the rest."),
+					say(FERRY, "There was a cord at his neck, with nothing on it."),
+					say(FERRY, "I rowed him out, and said the only name there is. Red Socks.", 0.8),
+				},
+			},
+			{
+				from = "End2_2A", to = "End2_2B", fov = 46, fade = true,
+				lines = {
+					say(FERRY, atTheGate),
+					say(FERRY, "There was a darning needle stuck in her cloak."),
+					say("Signe", "My husband rows on the Heron."),
+					say("Signe", "What day are they coming home?", 1.2),
 				},
 			},
 		},
@@ -158,6 +212,32 @@ local List: { [string]: Types.Scene } = {
 		say("Hallvard", "My boy is Jostein. He is nine. He keeps the lamp."),
 		say(FERRY, "I will tell him myself.", 0.6),
 	}),
+
+	Arrival2 = arrival("Arrival2", "Chapter Two", {
+		say(FERRY, "I have been here once. Hallvard had the oars that day, and he waited in the boat.", 0.8),
+	}),
+	Arrival2Later = arrival("Arrival2Later", "Another at the oar", {
+		say(FERRY, "On the stick there is a cut for this place. It is deeper than the others, and has no name by it.", 0.6),
+	}),
+
+	-- Read off the stick, a few steps away from him.
+	CanvasIntro = {
+		id = "CanvasIntro",
+		skippable = true,
+		shots = {
+			{
+				from = "BossCam_A", to = "BossCam_B", fov = 45,
+				lines = {
+					say(FERRY, "The headland basket. He wanted a light to steer by."),
+					say(FERRY, "Tall. Broken thumb, set well. Red socks, darned by someone patient.", 0.6),
+					say(FERRY, "He has heard me breathe."),
+				},
+			},
+		},
+	},
+
+	Ending2 = crossing("Ending2", "At Aud's gate stood a woman in Kaldvik's colours. I wore them for nine years."),
+	Ending2Later = crossing("Ending2Later", "At Aud's gate stood a woman in Kaldvik's colours. She had been there since morning."),
 }
 
 Scenes.List = List
@@ -178,6 +258,19 @@ Scenes.Cast = {
 	Ending = {
 		{ rig = "Ylva", marker = "Actor_YlvaEnd", pose = "Kneel" },
 		{ rig = "Hallvard", marker = "Actor_Hallvard", pose = "LieDown" },
+	},
+	Arrival2 = {
+		{ rig = "Ylva", marker = "Actor_Ylva2", pose = "Row" },
+	},
+	CanvasIntro = {
+		{ rig = "Canvas", marker = "Actor_Canvas", pose = "Stand" },
+		{ rig = "Ylva", marker = "Actor_YlvaBoss", pose = "Stand" },
+	},
+	Ending2 = {
+		{ rig = "Canvas", marker = "Actor_Canvas", pose = "LieDown" },
+		{ rig = "Ylva", marker = "Actor_YlvaBoss", pose = "Kneel" },
+		-- Signe has no body of her own until chapter three. She stands in her hall's colours.
+		{ rig = "Guard", marker = "Talk_Aud", pose = "Stand", step = { -3.2, -0.95, -7.5, 180 } },
 	},
 } :: { [string]: { ActorCue } }
 

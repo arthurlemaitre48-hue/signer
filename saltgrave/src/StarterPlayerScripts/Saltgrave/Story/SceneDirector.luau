@@ -1,7 +1,6 @@
 --!strict
 -- Plays the scenes in Content/Scenes: camera, actors, words, and the way out of them.
 -- Whatever goes wrong, the server hears SceneDone once for each PlayScene and the player gets control back.
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -15,7 +14,10 @@ local Types = require(Shared.Types)
 local PlayController = require(script.Parent.Parent.Play.PlayController)
 local UiRoot = require(script.Parent.Parent.Ui.UiRoot)
 local Actors = require(script.Parent.Actors)
+local Folk = require(script.Parent.Folk)
+local Lens = require(script.Parent.Lens)
 local Lore = require(script.Parent.Lore)
+local Places = require(script.Parent.Places)
 local Voice = require(script.Parent.Voice)
 
 local SceneDirector = {}
@@ -72,30 +74,6 @@ end
 
 local function ease(t: number): number
 	return t * t * (3 - 2 * t)
-end
-
-local function focusDistance(at: CFrame, models: { Model }): number
-	local best: number? = nil
-	for _, m in models do
-		local to = m:GetPivot().Position - at.Position
-		if to.Magnitude > 1 and to.Unit:Dot(at.LookVector) > 0.86 then
-			best = math.min(best or math.huge, to.Magnitude)
-		end
-	end
-	if best then
-		return best
-	end
-	local hit = Workspace:Raycast(at.Position, at.LookVector * 300)
-	return if hit then hit.Distance else 120
-end
-
-local function drift(d: Dolly, t: number): CFrame
-	local amount = 0.35 + 0.65 * shake
-	local function n(row: number, speed: number): number
-		return math.noise(t * speed, row, d.seed)
-	end
-	return CFrame.new(n(1, 0.35) * 0.12 * amount, n(2, 0.4) * 0.1 * amount, 0)
-		* CFrame.Angles(math.rad(n(3, 0.45) * 0.55 * amount), math.rad(n(4, 0.4) * 0.6 * amount), math.rad(n(5, 0.3) * 0.3 * amount))
 end
 
 ---------------------------------------------------------------- skip
@@ -232,36 +210,18 @@ local function perform(run: Run, id: string, scene: Types.Scene)
 		end)
 		UiRoot.setLetterbox(true)
 
+		if string.find(id, "^Ending") then
+			-- It is dusk and Aud has gone in. Only one person stands at that gate.
+			finally(function()
+				Folk.setAway(false)
+			end)
+			Folk.setAway(true)
+		end
 		local troupe = Actors.cast(cues)
 		finally(troupe.destroy)
 
-		-- Our own depth of field; two at once would blur twice.
-		local dof = Instance.new("DepthOfFieldEffect")
-		dof.Name = "SceneDepthOfField"
-		dof.FarIntensity = 0.32
-		dof.NearIntensity = 0.25
-		dof.InFocusRadius = 14
-		dof.FocusDistance = 60
-		local dimmed: { DepthOfFieldEffect } = {}
-		for _, e in Lighting:GetChildren() do
-			if e:IsA("DepthOfFieldEffect") and e.Enabled then
-				e.Enabled = false
-				table.insert(dimmed, e)
-			end
-		end
-		dof.Parent = Lighting
-		finally(function()
-			dof:Destroy()
-			for _, e in dimmed do
-				e.Enabled = true
-			end
-		end)
-
-		local oldType, oldFov = camera.CameraType, camera.FieldOfView
-		finally(function()
-			camera.CameraType = oldType
-			camera.FieldOfView = oldFov
-		end)
+		local lens = Lens.open(camera, troupe.models, shake)
+		finally(lens.close)
 
 		local dolly: Dolly? = nil
 		local hintUntil, holdFor = clock() + HINT, 0
@@ -274,8 +234,6 @@ local function perform(run: Run, id: string, scene: Types.Scene)
 		end)
 
 		local shown = false
-		local focus = 60
-		local cut = false
 		finally(function()
 			RunService:UnbindFromRenderStep(BIND)
 		end)
@@ -292,15 +250,7 @@ local function perform(run: Run, id: string, scene: Types.Scene)
 					d.progress = 1
 				end
 				local at = d.a:Lerp(d.b, ease(math.clamp(d.progress, 0, 1)))
-				camera.CameraType = Enum.CameraType.Scriptable
-				camera.CFrame = at * drift(d, clock())
-				camera.Focus = at * CFrame.new(0, 0, -focus)
-				camera.FieldOfView = d.fov
-				local want = focusDistance(at, troupe.models)
-				focus = if cut then want else focus + (want - focus) * (1 - math.exp(-2.5 * dt))
-				cut = false
-				dof.FocusDistance = math.clamp(focus, 1, 200)
-				dof.InFocusRadius = math.clamp(focus * 0.35, 5, 60)
+				lens.step(dt, at, d.fov, d.seed)
 			end
 			if scene.skippable and not run.stop then
 				holdFor = if isHeld() then holdFor + dt else math.max(0, holdFor - dt * 3)
@@ -321,7 +271,7 @@ local function perform(run: Run, id: string, scene: Types.Scene)
 
 		playShots(run, scene, function(d)
 			dolly = d
-			cut = true
+			lens.cut()
 		end, camera, function()
 			return dolly
 		end)
@@ -358,7 +308,7 @@ local function prepareNext(c: Types.Character?, fallen: { Types.Fallen })
 		return
 	end
 	local flags: { [string]: boolean } = if c then c.flags else {}
-	local stage = who .. (if not flags.opening then "Opening" elseif not flags.hallvard then "Boss" else "")
+	local stage = who .. (if not flags.opening then "Opening" elseif not flags.hallvard then "Boss" elseif flags.asgrim and flags.thyra and flags.orm and not flags.canvas then "Canvas" else "")
 	if stage == prepared then
 		return
 	end
@@ -368,6 +318,12 @@ local function prepareNext(c: Types.Character?, fallen: { Types.Fallen })
 	elseif not flags.hallvard then
 		local lines = voiceLines("BossIntro")
 		for _, l in voiceLines("Ending") do
+			table.insert(lines, l)
+		end
+		Voice.prepare(lines)
+	elseif stage == who .. "Canvas" then
+		local lines = voiceLines("CanvasIntro")
+		for _, l in voiceLines("Ending2") do
 			table.insert(lines, l)
 		end
 		Voice.prepare(lines)
@@ -454,9 +410,11 @@ function SceneDirector.start()
 		table.insert(waiting, id)
 		pump()
 	end)
-	Lore.start(function()
+	local function free(): boolean
 		return phase == "Play" and not SceneDirector.isPlaying()
-	end)
+	end
+	Lore.start(free)
+	Places.start(free)
 end
 
 return SceneDirector

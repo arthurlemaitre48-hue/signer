@@ -137,6 +137,7 @@ end
 
 -- Breath. Only the living have it.
 type Breather = { emitter: ParticleEmitter, next: number }
+local LIVING: { [string]: boolean } = { Ylva = true, Asgrim = true, Thyra = true, Orm = true, Aud = true, Guard = true }
 local breathers: { [Model]: Breather } = {}
 
 local function breathe(model: Model, now: number)
@@ -227,7 +228,7 @@ function FxWeather.update()
 		for _, inst in CollectionService:GetTagged(tag) do
 			local root = if inst:IsA("Model") then inst.PrimaryPart else nil
 			if inst:IsA("Model") and root and inst:IsDescendantOf(Workspace) then
-				local living = inst:GetAttribute("Team") == "Living" or inst:GetAttribute("Rig") == "Ylva"
+				local living = inst:GetAttribute("Team") == "Living" or inst:GetAttribute("Rig") == "Ylva" or LIVING[string.gsub(inst.Name, "^Actor_", "")] or inst:GetAttribute("Enemy") == "Guard"
 				if living and inst:GetAttribute("State") ~= "Dead" and (root.Position - cf.Position).Magnitude < 60 then
 					breathe(inst, now)
 				end

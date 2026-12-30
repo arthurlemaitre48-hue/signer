@@ -22,15 +22,15 @@ function Actors.marker(name: string): BasePart?
 	return if m and m:IsA("BasePart") then m else nil
 end
 
-local function place(cue: Scenes.ActorCue): Model?
+-- A copy of a rig with its feet at `at`. The caller destroys it.
+function Actors.stand(rig: string, at: CFrame, pose: string): Model?
 	local rigs = ReplicatedStorage:FindFirstChild("ActorRigs")
-	local source = rigs and rigs:FindFirstChild(cue.rig)
-	local marker = Actors.marker(cue.marker)
-	if not source or not source:IsA("Model") or not marker then
+	local source = rigs and rigs:FindFirstChild(rig)
+	if not source or not source:IsA("Model") then
 		return nil
 	end
 	local model = source:Clone()
-	model.Name = "Actor_" .. cue.rig
+	model.Name = "Actor_" .. rig
 	CollectionService:RemoveTag(model, "Combatant")
 	local root = model:FindFirstChild("HumanoidRootPart")
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -52,21 +52,36 @@ local function place(cue: Scenes.ActorCue): Model?
 	model.PrimaryPart = root
 	-- The marker lies on the ground, the root hangs above it.
 	local lift = root.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 0)
-	model:PivotTo(marker.CFrame * CFrame.new(0, lift, 0) * root.CFrame:ToObjectSpace(model:GetPivot()))
-	model:SetAttribute("ActorPose", cue.pose)
-	model:SetAttribute("OarSide", marker:GetAttribute("OarSide"))
+	model:PivotTo(at * CFrame.new(0, lift, 0) * root.CFrame:ToObjectSpace(model:GetPivot()))
+	model:SetAttribute("ActorPose", pose)
 	model.Parent = Workspace
 	CollectionService:AddTag(model, "Actor")
 	return model
 end
 
--- The living originals an actor replaces: the player for Ylva, the boss for Hallvard.
+local function place(cue: Scenes.ActorCue): Model?
+	local marker = Actors.marker(cue.marker)
+	if not marker then
+		return nil
+	end
+	local at, step = marker.CFrame, cue.step
+	if step then
+		at = at * CFrame.new(step[1], step[2], step[3]) * CFrame.Angles(0, math.rad(step[4]), 0)
+	end
+	local model = Actors.stand(cue.rig, at, cue.pose)
+	if model then
+		model:SetAttribute("OarSide", marker:GetAttribute("OarSide"))
+	end
+	return model
+end
+
+-- The living originals an actor replaces: the player for Ylva, the boss for his own copy.
 local function doubles(rig: string): { Model }
 	local out: { Model } = {}
 	local character = Players.LocalPlayer.Character
 	if rig == "Ylva" and character then
 		table.insert(out, character)
-	elseif rig == "Hallvard" then
+	elseif rig == "Hallvard" or rig == "Canvas" then
 		for _, m in CollectionService:GetTagged("Combatant") do
 			if m:IsA("Model") and m:GetAttribute("Rig") == rig then
 				table.insert(out, m)
@@ -76,15 +91,17 @@ local function doubles(rig: string): { Model }
 	return out
 end
 
-function Actors.cast(cues: { Scenes.ActorCue }): Troupe
+export type Standing = { rig: string, at: CFrame, pose: string }
+
+-- `also` are people whose place is worked out and not marked.
+function Actors.cast(cues: { Scenes.ActorCue }, also: { Standing }?): Troupe
 	local models: { Model } = {}
 	local hidden: { BasePart } = {}
 	local glows: { ParticleEmitter | Light | Trail } = {}
-	for _, cue in cues do
-		local model = place(cue)
+	local function add(rig: string, model: Model?)
 		if model then
 			table.insert(models, model)
-			for _, double in doubles(cue.rig) do
+			for _, double in doubles(rig) do
 				for _, d in double:GetDescendants() do
 					if d:IsA("BasePart") then
 						table.insert(hidden, d)
@@ -95,6 +112,12 @@ function Actors.cast(cues: { Scenes.ActorCue }): Troupe
 				end
 			end
 		end
+	end
+	for _, cue in cues do
+		add(cue.rig, place(cue))
+	end
+	for _, one in also or {} do
+		add(one.rig, Actors.stand(one.rig, one.at, one.pose))
 	end
 	local function hide(amount: number)
 		for _, part in hidden do

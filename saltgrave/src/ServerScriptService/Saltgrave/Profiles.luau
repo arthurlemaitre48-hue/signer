@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Saltgrave.Config)
 local Rules = require(ReplicatedStorage.Saltgrave.Rules)
 local Types = require(ReplicatedStorage.Saltgrave.Types)
+local Chapters = require(script.Parent.Chapters)
 
 local Profiles = {}
 
@@ -12,6 +13,7 @@ export type LoadStatus = "Ok" | "Newer" | "Broken"
 local FIRST_NAME = "Ylva"
 local MAX_TOLL = 1e9
 local MAX_LIST = 64
+local FAR_HEAP = "dropped2" -- flag: the lost toll lies in the second chapter
 
 -- Those who may pick up the oar after her.
 Profiles.Names = {
@@ -143,12 +145,19 @@ local function sanitiseCharacter(raw: unknown): Types.Character?
 			c.flags[key] = true
 		end
 	end
+	Chapters.repair(c.flags)
+	-- Nobody wakes across the water who could not take the ferry back.
+	if Chapters.ofFire(c.lastFire) ~= 1 and not Chapters.mayCross(c.flags) then
+		c.lastFire = Chapters.homeFire(1, c.fires) or ""
+	end
 
 	local d = dict(r.dropped)
 	local x, y, z = finite(d.x), finite(d.y), finite(d.z)
 	local toll = whole(d.toll, 0, MAX_TOLL, 0)
 	if x and y and z and toll > 0 and math.max(math.abs(x), math.abs(y), math.abs(z)) < 1e4 then
 		c.dropped = { toll = toll, x = x, y = y, z = z }
+	else
+		(c.flags :: any)[FAR_HEAP] = nil
 	end
 	c.playSeconds = math.clamp(finite(r.playSeconds) or 0, 0, 1e10)
 	return c
@@ -305,7 +314,7 @@ export type Death = { name: string, toll: number, forever: boolean }
 
 -- Everything a death changes, in one step without yielding. After this returns the outcome is
 -- decided, whether or not the player is still here.
-function Profiles.die(p: Types.Profile, mode: Types.Mode, cause: string, where: { x: number, y: number, z: number }): Death?
+function Profiles.die(p: Types.Profile, mode: Types.Mode, cause: string, where: { x: number, y: number, z: number }, chapter: number?): Death?
 	local c = p.character
 	if not c then
 		return nil
@@ -324,7 +333,8 @@ function Profiles.die(p: Types.Profile, mode: Types.Mode, cause: string, where: 
 		p.character = nil
 	else
 		-- Only one heap of toll waits for you. An older one is lost, even if you carried nothing.
-		c.dropped = if c.toll > 0 then { toll = c.toll, x = where.x, y = where.y, z = where.z } else nil
+		c.dropped = if c.toll > 0 then { toll = c.toll, x = where.x, y = where.y, z = where.z } else nil;
+		(c.flags :: any)[FAR_HEAP] = if c.dropped and chapter == 2 then true else nil
 		c.toll = 0
 	end
 	return result
@@ -335,9 +345,25 @@ function Profiles.collectDropped(c: Types.Character): number
 	if not d then
 		return 0
 	end
-	c.dropped = nil
+	c.dropped = nil;
+	(c.flags :: any)[FAR_HEAP] = nil
 	Profiles.addToll(c, d.toll)
 	return d.toll
+end
+
+-- The chapter the lost toll lies in.
+function Profiles.heapChapter(c: Types.Character): number
+	return if c.flags[FAR_HEAP] then 2 else 1
+end
+
+-- They are across: wake there from now on, if a fire of theirs burns there.
+function Profiles.cross(c: Types.Character, chapter: number)
+	local fire = Chapters.homeFire(chapter, c.fires)
+	if fire then
+		c.lastFire = fire
+	elseif chapter == 1 then
+		c.lastFire = ""
+	end
 end
 
 function Profiles.view(p: Types.Profile, mode: Types.Mode?, saving: boolean): Types.ProfileView

@@ -11,6 +11,13 @@ sys.path.insert(0, str(ROOT))
 from builder import assetids, lighting, meshes, rigs, scripts, terrain, world  # noqa: E402
 from builder.rbxlx import Inst, Writer, is_a  # noqa: E402
 
+try:
+    from builder import halls  # chapter 2; the place still builds without it
+except ModuleNotFoundError as e:
+    if e.name != "builder.halls":
+        raise
+    halls = None
+
 
 def clone(inst: Inst) -> Inst:
     """Deep copy that keeps Refs inside the copy pointing at the copy."""
@@ -41,11 +48,18 @@ def place() -> list[Inst]:
     salt.add(Inst("ModuleScript", "AssetIds", Source=assetids.module_source()))
     salt.add(Inst("ModuleScript", "TerrainData", Source=terrain.module_source()))
 
+    worlds = Inst("Folder", "Worlds")
+    if halls:
+        salt.add(Inst("ModuleScript", "TerrainDataHalls", Source=halls.module_source()))
+        other = halls.build()
+        other.name = "Halls"  # called World while it is open
+        meshes.tag_world(other)
+        worlds.add(other)
     salt.add(Inst("Folder", "MeshData", [Inst("ModuleScript", n, Source=src) for n, src in sorted(meshes.module_sources().items())]))
 
     rig_folder, weapon_folder = rigs.build_rigs(), rigs.build_weapons()
     meshes.tag_rigs(rig_folder, weapon_folder)
-    actors = Inst("Folder", "ActorRigs", [clone(r) for r in rig_folder.children if r.name != "Shieldman"])
+    actors = Inst("Folder", "ActorRigs", [clone(r) for r in rig_folder.children if r.name not in ("Shieldman", "Guard")])
 
     workspace = Inst("Workspace", SignalBehavior="Deferred")
     for k, v in lighting.workspace_props().items():
@@ -60,7 +74,7 @@ def place() -> list[Inst]:
         Inst("MaterialService", children=assetids.material_variants(), **{k: v for k, v in assetids.service_overrides().items() if k != "WoodName"}),
         Inst("ReplicatedStorage", children=[*shared, actors]),
         Inst("ServerScriptService", children=scripts.load(ROOT / "src/ServerScriptService")),
-        Inst("ServerStorage", children=[rig_folder, weapon_folder]),
+        Inst("ServerStorage", children=[rig_folder, weapon_folder, worlds]),
         Inst("StarterGui", ResetPlayerGuiOnSpawn=False, ShowDevelopmentGui=True),
         Inst("StarterPlayer", CreateDefaultPlayerModule=False, EnableMouseLockOption=False, CharacterWalkSpeed=11,
              LoadCharacterAppearance=False, UserEmotesEnabled=False, CharacterBreakJointsOnDeath=False,

@@ -1,9 +1,12 @@
 --!strict
--- Hallvard, First at the Oar. He does not hate anyone. He is keeping his place.
+-- Moves whoever Bosses describes: approach, blows, two phases, the gate of the arena.
+-- Those who see follow the nearest player. The blind follow what they heard, and search when it goes quiet.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Saltgrave.Config)
 local AiRules = require(script.Parent.AiRules)
+local Bosses = require(script.Parent.Bosses)
 local Combat = require(script.Parent.Combat)
+local Hearing = require(script.Parent.Hearing)
 local Spawner = require(script.Parent.Spawner)
 local Steering = require(script.Parent.Steering)
 local WorldMap = require(script.Parent.WorldMap)
@@ -11,6 +14,11 @@ local WorldMap = require(script.Parent.WorldMap)
 local BossAI = {}
 
 type Mind = {
+	def: Bosses.Def,
+	heard: Hearing.Memory,
+	searchAt: Vector3?, -- where he feels his way to while lost
+	searchUntil: number,
+	searching: boolean,
 	f: Combat.Fighter,
 	mover: Steering.Mover,
 	awake: boolean,
@@ -28,15 +36,15 @@ type Mind = {
 	corpseUntil: number?,
 }
 
-local PHASE_TWO_AT = 0.55
 local CORPSE_SECONDS = 12
 
 local mind: Mind? = nil
 local rng = Random.new()
-local gateLook: { transparency: number }? = nil
+local looks: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any -- how each gate was built
+local sealed = false -- the way in is not open yet
 
 -- Set by Session.
-BossAI.onSlain = function() end
+BossAI.onSlain = function(_kind: string) end
 
 local function arena(): (Vector3, number)
 	local part = WorldMap.markerPart("BossArena")
@@ -44,15 +52,16 @@ local function arena(): (Vector3, number)
 	return if part then part.Position else WorldMap.marker("BossSpawn").Position, if type(radius) == "number" and radius > 5 then radius else 45
 end
 
-local function setGate(closed: boolean)
+local function setGate(fighting: boolean)
+	local closed = fighting or sealed
 	local gate = WorldMap.markerPart("BossGate")
 	if not gate then
 		return
 	end
-	local kept = gateLook or { transparency = gate.Transparency }
-	gateLook = kept
+	local kept = looks[gate] or gate.Transparency
+	looks[gate] = kept
 	gate.CanCollide = closed
-	gate.Transparency = if closed then 0.45 else kept.transparency
+	gate.Transparency = if closed then 0.45 else kept
 	gate:SetAttribute("Closed", closed)
 end
 
@@ -88,11 +97,18 @@ function BossAI.remove()
 	setGate(false)
 end
 
+-- Keeps the arena shut until the story opens it. Not for use during a fight.
+function BossAI.seal(on: boolean)
+	sealed = on
+	setGate(BossAI.engaged())
+end
+
 -- Fresh, asleep, at his place. Everything about an earlier fight is gone.
-function BossAI.reset()
+function BossAI.reset(kind: string?)
 	BossAI.remove()
+	local def = Bosses.List[kind or "Hallvard"]
 	local made: Mind? = nil
-	local fighter = Spawner.enemy("Hallvard", WorldMap.marker("BossSpawn"), function(_cause)
+	local fighter = Spawner.enemy(def.kind, WorldMap.marker("BossSpawn"), function(_cause)
 		local fallen = made
 		if fallen then
 			fallen.awake = false
@@ -100,10 +116,11 @@ function BossAI.reset()
 			Spawner.layDown(fallen.f)
 		end
 		setGate(false)
-		BossAI.onSlain()
+		BossAI.onSlain(def.kind)
 	end)
 	fighter.model:SetAttribute("Phase", 1)
 	made = {
+		def = def, heard = Hearing.new(), searchAt = nil :: Vector3?, searchUntil = 0, searching = false,
 		f = fighter, mover = Steering.new(fighter), awake = false, phase = 1, last = "",
 		nextMove = 0, lastGrief = 0, forceGrief = false, lastPunish = 0, watchedDrink = 0,
 		chained = 0, chainRolled = false, strafe = 1, strafeUntil = 0, corpseUntil = nil :: number?,
@@ -123,15 +140,6 @@ function BossAI.model(): Model?
 	return if mind and mind.f.alive then mind.f.model else nil
 end
 
-function BossAI.engage()
-	local m = mind
-	if m and m.f.alive and not m.awake then
-		m.awake = true
-		m.nextMove = Combat.now() + 1.2
-		setGate(true)
-	end
-end
-
 local function findTarget(m: Mind): Combat.Fighter?
 	local centre, radius = arena()
 	local best: Combat.Fighter? = nil
@@ -147,8 +155,21 @@ local function findTarget(m: Mind): Combat.Fighter?
 	return best
 end
 
+function BossAI.engage()
+	local m = mind
+	if m and m.f.alive and not m.awake then
+		m.awake = true
+		m.nextMove = Combat.now() + 1.2
+		setGate(true)
+		local first = findTarget(m)
+		if first then
+			Hearing.note(m.heard, first.root.Position, Combat.now()) -- he heard the gate
+		end
+	end
+end
+
 local function pace(m: Mind): number
-	return if m.phase == 2 then 1.18 else 1
+	return m.def.pace[m.phase]
 end
 
 local function strike(m: Mind, move: string, force: boolean): boolean
@@ -157,41 +178,93 @@ local function strike(m: Mind, move: string, force: boolean): boolean
 	end
 	m.last = move
 	m.chainRolled = false
-	if move == "BossGrief" then
+	if move == m.def.great then
 		m.lastGrief = Combat.now()
 		m.forceGrief = false
 	end
 	return true
 end
 
-local function stepAttack(m: Mind, t: Combat.Fighter?, dt: number)
+-- at: where he believes his target is, if anywhere.
+local function stepAttack(m: Mind, at: Vector3?, dt: number)
 	local f = m.f
-	local at = if t then t.root.Position else nil
 	local move = f.move
-	if t and at and move and not m.chainRolled then
+	if at and move and not m.chainRolled then
 		-- A short breath into the recovery, long enough to see it coming.
 		local into = (Combat.now() - f.stateStart) * f.moveSpeed - move.windup - move.active
 		if into >= 0.18 then
 			m.chainRolled = true
 			local distance = Steering.distance(at, f.root.Position)
-			local follow = AiRules.bossFollowUp(m.last, m.phase, distance, m.chained, rng:NextNumber())
+			local follow = m.def.followUp(m.last, m.phase, distance, m.chained, rng:NextNumber())
 			if follow and strike(m, follow, true) then
 				m.chained += 1
 				return
 			end
 		end
 	end
-	Steering.attackStep(m.mover, at, if m.phase == 2 then 2.6 else 2.1, dt)
-	m.nextMove = Combat.now() + AiRules.bossPause(m.phase, rng:NextNumber())
+	Steering.attackStep(m.mover, at, m.def.turn[m.phase], dt)
+	m.nextMove = Combat.now() + (if at or not m.def.blind then m.def.pause(m.phase, rng:NextNumber()) else AiRules.searchPause(rng:NextNumber()))
+end
+
+local function setSearching(m: Mind, on: boolean)
+	if m.searching ~= on then
+		m.searching = on
+		m.searchAt = nil
+		m.f.model:SetAttribute("Searching", on)
+	end
+end
+
+-- Takes in every loud act near him. Returns the place he goes by, or nil when he has lost everyone.
+local function listen(m: Mind, now: number): Vector3?
+	local centre, radius = arena()
+	for model, t in Combat.all() do
+		local at = t.root.Position
+		if t.alive and t.team == "Living" and Steering.distance(at, centre) < radius * 1.5 then
+			Hearing.listen(m.heard, {
+				who = model, state = t.state, since = t.stateStart,
+				speed = Steering.flat(t.root.AssemblyLinearVelocity).Magnitude, position = at,
+			}, now)
+		end
+	end
+	return if Hearing.knows(m.heard, now) then m.heard.mark else nil
+end
+
+-- Nobody makes a sound. He goes to the last mark, then feels his way about, striking wide.
+local function search(m: Mind, now: number, dt: number)
+	setSearching(m, true)
+	local here = m.f.root.Position
+	if now >= m.nextMove then
+		local move = if m.forceGrief then m.def.great elseif m.def.search then m.def.search(rng:NextNumber()) else m.def.great
+		if strike(m, move, false) then
+			return
+		end
+	end
+	local goal = m.searchAt
+	if not goal or now >= m.searchUntil or Steering.distance(goal, here) < 3 then
+		local centre, radius = arena()
+		local mark = m.heard.mark
+		m.heard.mark = nil -- looked at once
+		local a, r = rng:NextNumber(0, 2 * math.pi), rng:NextNumber(9, 17)
+		local next = if mark and Steering.distance(mark, here) >= 3 then mark else here + Vector3.new(math.cos(a), 0, math.sin(a)) * r
+		local out = Steering.flat(next - centre)
+		local clamped = if out.Magnitude > radius * 0.75 then centre + out.Unit * radius * 0.75 + Vector3.new(0, here.Y - centre.Y, 0) else next
+		goal = clamped
+		m.searchAt = clamped
+		m.searchUntil = now + 5
+	end
+	Steering.go(m.mover, goal or here, Config.Enemies[m.def.kind].speed * 0.6, dt, 1.8)
 end
 
 local function step(m: Mind, dt: number)
 	local now = Combat.now()
 	local f = m.f
-	if m.phase == 1 and f.hp <= f.maxHp * PHASE_TWO_AT then
+	if m.phase == 1 and f.hp <= f.maxHp * m.def.phaseTwoAt then
 		m.phase = 2
 		m.forceGrief = true
 		f.model:SetAttribute("Phase", 2)
+		if m.def.secondPhase then
+			m.def.secondPhase(f.model)
+		end
 	end
 	if not m.awake then
 		f.humanoid:Move(Vector3.zero)
@@ -205,8 +278,12 @@ local function step(m: Mind, dt: number)
 		return
 	end
 	local t = findTarget(m)
+	local known: Vector3? = if t then t.root.Position else nil
+	if m.def.blind then
+		known = listen(m, now)
+	end
 	if f.state == "Attack" then
-		stepAttack(m, t, dt)
+		stepAttack(m, known, dt)
 		return
 	end
 	m.chained = 0
@@ -220,19 +297,25 @@ local function step(m: Mind, dt: number)
 		return
 	end
 
-	local at = t.root.Position
+	if not known then
+		search(m, now, dt)
+		return
+	end
+	setSearching(m, false)
+
+	local at = known
 	local distance = Steering.distance(at, f.root.Position)
 	local angle = Steering.angleTo(f, at)
 	if t.state == "Drink" and t.stateStart ~= m.watchedDrink then
 		m.watchedDrink = t.stateStart
-		local punish = AiRules.bossPunishesDrink(distance, angle, now - m.lastPunish, rng:NextNumber())
+		local punish = m.def.punishDrink(distance, angle, now - m.lastPunish, rng:NextNumber())
 		if punish and strike(m, punish, false) then
 			m.lastPunish = now
 			return
 		end
 	end
 	if now >= m.nextMove then
-		local move = AiRules.bossMove({
+		local move = m.def.move({
 			distance = distance, angle = angle, phase = m.phase, last = m.last,
 			sinceGrief = now - m.lastGrief, forceGrief = m.forceGrief,
 		}, rng:NextNumber())
@@ -241,8 +324,8 @@ local function step(m: Mind, dt: number)
 		end
 	end
 
-	local speed = Config.Enemies.Hallvard.speed * (if m.phase == 2 then 1.15 else 1)
-	if distance > 10 then
+	local speed = Config.Enemies[m.def.kind].speed * (if m.phase == 2 then m.def.hurry else 1)
+	if distance > m.def.reach then
 		-- Never follow anyone out of the arena.
 		local out = Steering.flat(at - centre)
 		local goal = if out.Magnitude > radius * 0.92 then centre + out.Unit * radius * 0.92 + Vector3.new(0, at.Y - centre.Y, 0) else at
@@ -252,6 +335,11 @@ local function step(m: Mind, dt: number)
 			Steering.stop(m.mover)
 			Steering.face(m.mover, at, 3.2, dt)
 		end
+		return
+	end
+	if not m.def.circles then
+		Steering.stop(m.mover)
+		Steering.face(m.mover, at, 2.4, dt)
 		return
 	end
 	if now >= m.strafeUntil then

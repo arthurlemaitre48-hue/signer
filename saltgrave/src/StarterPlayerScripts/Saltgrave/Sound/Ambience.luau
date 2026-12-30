@@ -85,8 +85,17 @@ local function startBeds(kit: Kit): boolean
 end
 
 local function startFires(kit: Kit)
-	local function light(inst: Instance)
+	local light: (Instance) -> ()
+	function light(inst: Instance)
 		local hearth = if inst:IsA("Model") then inst.PrimaryPart else nil
+		if not hearth and inst:IsA("Model") then
+			-- A world that has just been opened arrives piece by piece.
+			task.delay(1, function()
+				if inst.Parent and inst.PrimaryPart then
+					light(inst)
+				end
+			end)
+		end
 		if hearth and not hearth:FindFirstChild("FireLoop") then
 			local s, real = loop(kit, "FireLoop", "sfx/fire_loop", 0.85, { -2, -2, -6 }, kit.group("Effects"), hearth)
 			s.RollOffMode = Enum.RollOffMode.InverseTapered
@@ -139,9 +148,12 @@ local function startMusic(kit: Kit)
 			kit.play("boss_roar", if typeof(model) == "Instance" and model:IsA("Model") then model.PrimaryPart else nil)
 		end
 	end)
+	Workspace:GetAttributeChangedSignal("Chapter"):Connect(function()
+		fighting, ending = false, false
+	end)
 	Net.event("PlayScene").OnClientEvent:Connect(function(id: unknown)
 		phase = "Scene"
-		if id == "Ending" then
+		if id == "Ending" or id == "Ending2" then
 			ending = true
 			local t = tracks.ending
 			if t then

@@ -32,6 +32,11 @@ type Rec = {
 	rig: string,
 	weapon: string,
 	stale: boolean, -- weapon changed, measure again
+	grip: Motor6D?, -- hand to weapon; only moved when a weapon is laid down
+	laid: boolean,
+	chain: PoseSolver.Chain?, -- a weight on a chain, with its own motors
+	chainMotors: { [string]: Motor6D },
+	speak: number, -- 0 listening, 1 talking
 	props: PoseProps.Props,
 	links: { RBXScriptConnection },
 
@@ -115,7 +120,7 @@ for i = 13, 28 do
 end
 armsMask[41] = 1
 
-local FADES: { [string]: number } = { Stagger = 0.06, Broken = 0.07, Dead = 0.1, Rest = 0.5, Attack = 0.13, Dodge = 0.05, Parry = 0.05, Drink = 0.16, Move = 0.24, Actor = 0.5 }
+local FADES: { [string]: number } = { Stagger = 0.06, Broken = 0.07, Dead = 0.1, Rest = 0.5, Attack = 0.13, Dodge = 0.05, Parry = 0.05, Drink = 0.16, Move = 0.24, Actor = 0.5, Yield = 0.12 }
 
 local function approach(value: number, goal: number, rate: number, dt: number): number
 	return goal + (value - goal) * math.exp(-rate * dt)
@@ -130,6 +135,9 @@ local function numberOf(model: Model, name: string, default: number): number
 	local v = model:GetAttribute(name)
 	return if type(v) == "number" and v == v then v else default
 end
+
+-- Those who do not breathe much any more.
+local DROWNED: { [string]: boolean } = { Draugr = true, Shieldman = true, Hallvard = true, Canvas = true }
 
 local function textOf(model: Model, name: string): string
 	local v = model:GetAttribute(name)
@@ -159,11 +167,42 @@ local function measure(model: Model, motors: { [string]: Motor6D }, root: BasePa
 		gripR = joint.C0.Position
 		local held = joint.C1.Position
 		local handle = joint.Part1 :: BasePart
-		local a, b = handle:FindFirstChild("OffGrip"), handle:FindFirstChild("TrailA")
+		local a, b = handle:FindFirstChild("OffGrip"), handle:FindFirstChild("TrailA") or handle:FindFirstChild("ChainRoot")
 		off = if a and a:IsA("Attachment") then a.Position - held else nil
 		tip = if b and b:IsA("Attachment") then b.Position - held else nil
 	end
 	return PoseSolver.dims(joints, height, footSize, gripR, Vector3.new(-gripR.X, gripR.Y, gripR.Z), off, tip)
+end
+
+-- The motors a weapon brings along: its grip, and the links if it hangs on a chain.
+local function findWeapon(r: Rec)
+	r.grip, r.chain, r.laid = nil, nil, false
+	table.clear(r.chainMotors)
+	local hand, weapon = r.model:FindFirstChild("RightHand"), r.model:FindFirstChild("Weapon")
+	local grip = hand and hand:FindFirstChild("WeaponGrip")
+	if grip and grip:IsA("Motor6D") then
+		r.grip = grip
+	end
+	local first: Motor6D? = nil
+	if weapon then
+		for _, part in weapon:GetChildren() do
+			for _, j in part:GetChildren() do
+				if j:IsA("Motor6D") and string.sub(j.Name, 1, 5) == "Chain" then
+					r.chainMotors[j.Name] = j
+					if j.Name == "Chain1" then
+						first = j
+					end
+				end
+			end
+		end
+	end
+	if first and grip and grip:IsA("Motor6D") then
+		local lengths = PoseSolver.chainLengths(function(n: number): { c0: Vector3, c1: Vector3 }?
+			local j = r.chainMotors["Chain" .. n]
+			return if j then { c0 = j.C0.Position, c1 = j.C1.Position } else nil
+		end)
+		r.chain = PoseSolver.newChain(r.dims.k, first.C0.Position - grip.C1.Position, lengths)
+	end
 end
 
 local NEEDED = { "Root", "Waist", "Neck", "RightShoulder", "RightElbow", "RightWrist", "LeftShoulder", "LeftElbow", "LeftWrist", "RightHip", "RightKnee", "RightAnkle", "LeftHip", "LeftKnee", "LeftAnkle" }
@@ -216,8 +255,8 @@ local function build(model: Model, actor: boolean): boolean
 	local r: Rec = {
 		model = model, root = root, actor = actor, living = false, motors = motors, names = names, out = {},
 		dims = measure(model, motors, root, humanoid), rig = rig,
-		weapon = if weapon ~= "" then weapon elseif rig == "Hallvard" then "Oar" else "Axe",
-		stale = false, props = PoseProps.new(model), links = {},
+		weapon = if weapon ~= "" then weapon else Clips.weaponOf(rig),
+		stale = false, grip = nil, laid = false, chain = nil, chainMotors = {}, speak = 0, props = PoseProps.new(model), links = {},
 		pose = PoseSolver.new(), from = PoseSolver.new(), fade = 0, fadeTime = 1, playing = "", playKey = 0, playStart = os.clock(), playSpan = 1, first = true,
 		lastAt = root.Position, lastYaw = yaw, vx = 0, vz = 0, yawRate = 0, dirX = 0, dirZ = -1,
 		stride = 0, moving = 0, guard = 0, block = 0, heat = 0, rollX = 0, rollZ = -1, stomped = false,
@@ -233,6 +272,13 @@ local function build(model: Model, actor: boolean): boolean
 		table.insert(r.links, hand.ChildRemoved:Connect(changed))
 	end
 	table.insert(r.links, model:GetAttributeChangedSignal("Weapon"):Connect(changed))
+	findWeapon(r)
+	if model:GetAttribute("Hall") ~= nil then
+		PoseProps.dress(model)
+	end
+	table.insert(r.links, model:GetAttributeChangedSignal("Hall"):Connect(function()
+		PoseProps.dress(model)
+	end))
 	recs[model] = r
 	table.insert(order, r)
 	return true
@@ -370,13 +416,33 @@ local function choose(r: Rec, now: number, dt: number, isLocal: boolean): (strin
 	if r.actor then
 		local want = textOf(model, "ActorPose")
 		local clip = Clips.get(if want ~= "" then want else "Stand", r.rig, r.weapon) or Clips.get("Stand", r.rig, r.weapon) :: Clips.Clip
-		if r.playing ~= clip.name then
-			begin(r, clip.name, 0, FADES.Actor, now, clip.seconds)
+		-- Talk and Listen blend into each other below; they count as one.
+		local what = if want == "Talk" or want == "Listen" then "Talking" else clip.name
+		if r.playing ~= what then
+			begin(r, what, 0, FADES.Actor, now, clip.seconds)
 		end
 		local speed = math.sqrt(r.vx * r.vx + r.vz * r.vz)
 		if want == "Stand" and speed > 0.5 or want == "Walk" then
 			locomotion(r, now, dt, goal)
 			return "Walk", 0
+		end
+		if want == "Talk" or want == "Listen" then
+			-- One way of standing, and the same with words in it. `Speaking` says which; Talk without it talks.
+			local speaking = model:GetAttribute("Speaking")
+			local says = if type(speaking) == "boolean" then speaking else want == "Talk"
+			r.speak = approach(r.speak, if says then 1 else 0, 5, dt)
+			local listen = Clips.get("Listen", r.rig, r.weapon) :: Clips.Clip
+			local talk = Clips.get("Talk", r.rig, r.weapon) :: Clips.Clip
+			Clips.sample(listen, now / listen.seconds + r.seed, goal)
+			if r.speak > 0.01 then
+				Clips.sample(talk, now / talk.seconds + r.seed, scratchA)
+				PoseSolver.blend(goal, scratchA, r.speak)
+				-- The beat of the words, never quite even.
+				local beat = math.sin(now * 5.3 + r.seed) * math.sin(now * 1.9 + r.seed * 3)
+				goal[10] += beat * 2.4 * r.speak
+				goal[12] += math.sin(now * 2.3 + r.seed) * 1.3 * r.speak
+			end
+			return want, 0
 		end
 		-- Rowers pull together; everyone else keeps their own time.
 		local t = now / clip.seconds + (if want == "Row" then 0 else r.seed)
@@ -458,6 +524,26 @@ local function choose(r: Rec, now: number, dt: number, isLocal: boolean): (strin
 		return state, t
 	end
 
+	if state == "Yield" then
+		local down = Clips.get("Yield", r.rig, r.weapon) :: Clips.Clip
+		if r.playing ~= "Yield" then
+			local wasFirst = r.first
+			begin(r, "Yield", 0, FADES.Yield, now, down.seconds)
+			if wasFirst then
+				r.playStart = now - down.seconds -- already kneeling when we came
+			end
+		end
+		r.heat = 0
+		local gone = now - r.playStart
+		if gone < down.seconds then
+			Clips.sample(down, gone / down.seconds, goal)
+		else
+			local after = Clips.get("Yielded", r.rig, r.weapon) :: Clips.Clip
+			Clips.sample(after, (gone - down.seconds) / after.seconds, goal)
+		end
+		return "Yield", math.min(1, gone / down.seconds)
+	end
+
 	if state == "Rest" then
 		local clip = Clips.get("Rest", r.rig, r.weapon) :: Clips.Clip
 		if r.playing ~= "Rest" then
@@ -490,17 +576,35 @@ local function nearestLiving(r: Rec, range: number): Rec?
 	return best
 end
 
+-- Whom an actor speaks to: the nearest other person in front, played or real.
+local function partner(r: Rec): Rec?
+	local best: Rec? = nil
+	local range = 14
+	for _, o in order do
+		if o ~= r and (o.actor or o.living) then
+			local to = r.root.CFrame:PointToObjectSpace(o.root.Position)
+			if to.Magnitude < range and to.Z < 0 then
+				best, range = o, to.Magnitude
+			end
+		end
+	end
+	return best
+end
+
 -- Eyes on whoever matters. The neck takes what the chest leaves over, up to what a neck can do.
 local function look(r: Rec, p: Pose, clip: string, phase: number, target: BasePart?, dt: number)
 	local want = 0
 	local yaw, pitch = 0, 0
-	if target and clip ~= "Dead" and clip ~= "Stagger" and clip ~= "Broken" and clip ~= "Dodge" and clip ~= "Drink" and clip ~= "BossGrief" then
+	if target and clip ~= "Dead" and clip ~= "Stagger" and clip ~= "Broken" and clip ~= "Dodge" and clip ~= "Drink" and clip ~= "BossGrief" and clip ~= "Yield" and clip ~= "CanvasEmbers" then
 		local to = r.root.CFrame:PointToObjectSpace(target.Position)
 		local eye = 1.95 * r.dims.k
 		local flat = math.sqrt(to.X * to.X + to.Z * to.Z)
 		if flat > 1.5 * r.dims.k then
 			yaw = math.deg(math.atan2(-to.X, -to.Z))
 			pitch = math.deg(math.atan2(to.Y + 1.6 - eye, flat))
+			if r.rig == "Canvas" then
+				yaw += if yaw > 0 then -48 else 48 -- no eyes: he turns an ear
+			end
 			want = if math.abs(yaw) > 115 then 0 elseif phase > 1 and phase <= 2 then 0.35 else 0.8
 		end
 	end
@@ -510,7 +614,11 @@ local function look(r: Rec, p: Pose, clip: string, phase: number, target: BasePa
 		r.lookPitch = approach(r.lookPitch, pitch, 9, dt)
 	end
 	local w = r.lookWeight
-	if w > 0.01 then
+	if w > 0.01 and r.actor then
+		-- In talk the head keeps its own small motion and is only turned towards the other.
+		p[10] += math.clamp(r.lookPitch, -20, 20) * w * 0.7
+		p[11] += math.clamp(r.lookYaw - p[2] - p[8], -50, 50) * w * 0.8
+	elseif w > 0.01 then
 		local neckYaw = math.clamp(r.lookYaw - p[2] - p[8], -72, 72)
 		local neckPitch = math.clamp(r.lookPitch - p[1] - p[7], -30, 44)
 		p[10] += (neckPitch - p[10]) * w * 0.8
@@ -523,7 +631,10 @@ local function additives(r: Rec, p: Pose, clip: string, now: number, dt: number)
 	if clip ~= "Dead" and clip ~= "LieDown" then
 		local most = numberOf(r.model, "MaxStamina", 0)
 		local tired = if most > 0 then 1 - math.clamp(numberOf(r.model, "Stamina", most) / most, 0, 1) else 0
-		local dead = not r.living and not (r.actor and r.rig == "Ylva")
+		local dead = DROWNED[r.rig] == true and not r.living
+		if clip == "Yield" then
+			tired = 0.75
+		end
 		local depth = if dead then 0.35 else 0.8 + tired * 2.2
 		local b = math.sin(now * (if dead then 0.9 else 1.7 + tired * 3.6) + r.seed) * depth
 		p[7] += b
@@ -578,6 +689,7 @@ local function pose(r: Rec, dt: number, now: number, isLocal: boolean)
 		if humanoid then
 			r.dims = measure(r.model, r.motors, root, humanoid)
 		end
+		findWeapon(r)
 		local weapon = textOf(r.model, "Weapon")
 		if weapon ~= "" then
 			r.weapon = weapon
@@ -615,6 +727,9 @@ local function pose(r: Rec, dt: number, now: number, isLocal: boolean)
 			target = near.root
 			r.heat = math.max(r.heat, 1)
 		end
+	elseif r.actor and (textOf(r.model, "ActorPose") == "Talk" or textOf(r.model, "ActorPose") == "Listen") then
+		local other = partner(r)
+		target = if other then other.root else nil
 	end
 
 	local clip, phase = choose(r, now, dt, isLocal)
@@ -637,6 +752,18 @@ local function pose(r: Rec, dt: number, now: number, isLocal: boolean)
 		local cf = r.out[name]
 		if cf then
 			r.motors[name].Transform = cf
+		end
+	end
+	local grip, laid = r.grip, shown[45] > 0.001
+	if grip and (laid or r.laid) then
+		grip.Transform = r.out.WeaponGrip
+	end
+	r.laid = laid
+	local chain = r.chain
+	if chain then
+		PoseSolver.chain(chain, frame * PoseSolver.grip(r.out, r.dims), frame.Position, frame.Position.Y + r.dims.ground, math.clamp(shown[44], 0, 1), dt, r.out)
+		for name, j in r.chainMotors do
+			j.Transform = r.out[name]
 		end
 	end
 	r.props.step(clip, phase, root, r.dims.k)

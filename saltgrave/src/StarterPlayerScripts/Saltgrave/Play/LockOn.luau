@@ -21,7 +21,7 @@ function LockOn.alive(model: Model?): boolean
 		return false
 	end
 	local hp = model:GetAttribute("HP")
-	return typeof(hp) == "number" and hp > 0 and model:GetAttribute("State") ~= "Dead" and model.PrimaryPart ~= nil
+	return typeof(hp) == "number" and hp > 0 and model:GetAttribute("State") ~= "Dead" and model:GetAttribute("State") ~= "Yield" and model.PrimaryPart ~= nil
 end
 
 local function foes(me: Model): { Model }

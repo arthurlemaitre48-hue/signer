@@ -215,7 +215,7 @@ class Rig(Kit):
 
     def hold(self, weapon: "Kit", name="Weapon"):
         """Puts a weapon in the right hand, joined the same way the server does it."""
-        handle = weapon.bones["Handle"]
+        handle = weapon.model["PrimaryPart"]
         hand = self.bones["RightHand"]
         grip = hand.find("Grip")["CFrame"]
         hgrip = handle.find("Grip")["CFrame"]

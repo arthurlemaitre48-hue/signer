@@ -38,7 +38,8 @@ local function world(db)
 	local w
 	local boss = { state = "none", isInside = false }
 	local bossModule = {
-		reset = function() boss.state = "waiting" end,
+		reset = function(kind) boss.state, boss.kind = "waiting", kind end,
+		seal = function(on) boss.sealed = on end,
 		remove = function() boss.state = "none" end,
 		waiting = function() return boss.state == "waiting" end,
 		engaged = function() return boss.state == "engaged" end,
@@ -47,13 +48,34 @@ local function world(db)
 		near = function() return boss.isInside end,
 		model = function() return { boss = true } end,
 	}
-	local enemy = { resets = 0, reset = nil, clear = function() end }
-	enemy.reset = function() enemy.resets += 1 end
+	local enemy = { resets = 0, reset = nil, clear = function() end, halls = "", extra = {} }
+	enemy.reset = function(halls) enemy.resets += 1 enemy.halls = table.concat(halls or {}, ",") end
+	enemy.reinforce = function(hall) table.insert(enemy.extra, hall) end
+	local gates = { open = "" }
 	local dropped = {}
 	local fires = {
 		Landing = { id = "Landing", title = "Landing" }, Netmakers = { id = "Netmakers", title = "Netmakers" },
+		AudsFarm = { id = "AudsFarm", title = "Aud's Farm" }, Kaldvik = { id = "Kaldvik", title = "Kaldvik" },
 	}
 	local map = { groundY = 4 }
+	-- Two worlds without geometry. A swap takes stage.seconds.
+	local stage = { current = 1, busy = false, seconds = 1, has = true, swaps = 0 }
+	local stageModule = {
+		current = function() return stage.current end,
+		busy = function() return stage.busy end,
+		has = function() return stage.has end,
+		open = function(n, clear)
+			while stage.busy do fast.wait(0.05) end
+			if stage.current == n then return true end
+			if not stage.has or not clear() then return false end
+			assert(w.fighter == nil, "somebody stands on the ground that is being swapped")
+			stage.busy = true
+			fast.wait(stage.seconds)
+			stage.current, stage.busy = n, false
+			stage.swaps += 1
+			return true
+		end,
+	}
 	w = loader.new({
 		services = {
 			DataStoreService = {
@@ -65,9 +87,18 @@ local function world(db)
 			["ReplicatedStorage/Saltgrave/Net"] = net,
 			["ServerScriptService/Saltgrave/BossAI"] = bossModule,
 			["ServerScriptService/Saltgrave/EnemyAI"] = enemy,
+			["ServerScriptService/Saltgrave/World/Stage"] = stageModule,
+			["ServerScriptService/Saltgrave/World/Gates"] = { apply = function(halls) gates.open = table.concat(halls, ",") end },
 			["ServerScriptService/Saltgrave/WorldMap"] = {
-				marker = function() return "Spawn" end,
-				fire = function(id) return fires[id] end,
+				marker = function(name) return name end,
+				markerPart = function(name) 
+					local near = name == "Ferry" or (stage.current == 2 and (name == "Talk_Asgrim" or name == "Talk_Thyra" or name == "Talk_Orm" or name == "Talk_Aud"))
+					return if near then { Position = w.env.Vector3.new(0, 7, 4) } else nil
+				end,
+				fire = function(id)
+					local f = fires[id]
+					return if f and (id == "AudsFarm" or id == "Kaldvik") == (stage.current == 2) then f else nil
+				end,
 				ground = function() return if map.groundY then w.env.Vector3.new(0, map.groundY, 0) else nil end,
 				shielded = function() return false end,
 			},
@@ -116,7 +147,7 @@ local function world(db)
 	for _, f in fires do
 		f.position, f.stand = w.env.Vector3.new(0, 7, 3), f.id
 	end
-	w.db, w.log, w.boss, w.enemy, w.map, w.dropped = db, log, boss, enemy, map, dropped
+	w.db, w.log, w.boss, w.enemy, w.map, w.dropped, w.stage, w.gates = db, log, boss, enemy, map, dropped, stage, gates
 	w.S = w.require("ServerScriptService/Saltgrave/Session")
 	w.Combat = w.require("ServerScriptService/Saltgrave/Combat")
 	w.player = { UserId = 1, Name = "Tester", Kick = function(p) p.kicked = true end, GetNetworkPing = function() return 0 end }
@@ -322,7 +353,7 @@ s.test("boss: intro once, fight, death resets him, victory gives the oar and the
 	w.until_("second fight", function() return w.boss.state == "engaged" end)
 	s.equal(w.count("PlayScene", "BossIntro"), 1)
 	w.boss.state = "none"
-	w.require("ServerScriptService/Saltgrave/BossAI").onSlain()
+	w.require("ServerScriptService/Saltgrave/BossAI").onSlain("Hallvard")
 	w.until_("ending", function() return w.count("PlayScene", "Ending") == 1 end)
 	w.S.sceneDone(w.player, "Ending")
 	w.until_("play again", function() return w.fighter.state == "Idle" end)
@@ -336,7 +367,7 @@ end)
 s.test("leaving before the ending: it is still owed", function()
 	local w = started("Normal")
 	w.boss.isInside = true
-	w.require("ServerScriptService/Saltgrave/BossAI").onSlain()
+	w.require("ServerScriptService/Saltgrave/BossAI").onSlain("Hallvard")
 	finish(w)
 	local again = started("Normal", w.db)
 	again.until_("ending", function() return again.count("PlayScene", "Ending") == 1 end)
@@ -377,6 +408,208 @@ s.test("leaving at any moment ends clean", function()
 		w.stop = true
 		s.equal(w.fighter, nil)
 	end
+end)
+-- Someone who has finished chapter one, as the store keeps them.
+local function veteran(over)
+	local c = {
+		name = "Ylva", generation = 1, stats = { Vigor = 1, Breath = 1, Might = 1, Resolve = 1 }, toll = 0,
+		weapon = "Axe", weapons = { Axe = 0 }, drinks = 3, fires = { "Landing" }, lastFire = "Landing", playSeconds = 0,
+		flags = { opening = true, bossIntro = true, hallvard = true, ending = true },
+	}
+	for k, v in over or {} do
+		if k == "flags" then for f, on in v do c.flags[f] = on end else c[k] = v end
+	end
+	return { data = { player_1 = { data = { version = 1, character = c, fallen = {}, settings = {} } } } }
+end
+local function cross(w)
+	w.S.interact(w.player, "ferry")
+	w.until_("the other side", function() return not w.stage.busy and w.fighter ~= nil and w.last("Phase")[1] == "Play" end)
+end
+s.test("ferry: not before the ending, and not from afar", function()
+	local w = started("Normal")
+	w.S.interact(w.player, "ferry")
+	s.equal(w.stage.swaps, 0) assert(w.fighter)
+	finish(w)
+	w = started("Normal", veteran())
+	w.fighter.root.Position = w.env.Vector3.new(30, 7, 0)
+	w.S.interact(w.player, "ferry")
+	task.wait(0.02)
+	s.equal(w.stage.swaps, 0) assert(w.fighter)
+	finish(w)
+end)
+s.test("ferry: over, Arrival2 once, wake and rejoin there, and back", function()
+	local w = started("Normal", veteran())
+	s.equal(w.wokeAt, "Landing")
+	w.S.interact(w.player, "ferry") w.S.interact(w.player, "ferry")
+	s.equal(w.fighter, nil, "no body while the ground changes")
+	w.until_("arrival", function() return w.count("PlayScene", "Arrival2") == 1 end)
+	s.equal(w.fighter, nil)
+	w.S.sceneDone(w.player, "Arrival2")
+	w.until_("ashore", function() return w.fighter ~= nil end)
+	s.equal(w.wokeAt, "Spawn2") s.equal(w.stage.current, 2) s.equal(w.stage.swaps, 1)
+	s.equal(w.boss.state, "none")
+	-- no fire yet on this side: death wakes at the jetty
+	w.enemy.onSlain("Draugr", 40, w.player)
+	w.Combat.kill(w.fighter, "Rower")
+	w.phase("Dead") w.phase("Play")
+	s.equal(w.wokeAt, "Spawn2") assert(w.dropped[1], "the toll lies on this side")
+	cross(w)
+	s.equal(w.stage.current, 1) s.equal(w.wokeAt, "Spawn") s.equal(w.dropped[1], nil, "and is not shown on the other")
+	task.wait(0.03)
+	cross(w)
+	assert(w.dropped[1]) s.equal(w.count("PlayScene", "Arrival2"), 1)
+	w.S.interact(w.player, "Kaldvik")
+	s.equal(w.last("Phase")[1], "Fire")
+	s.equal(w.S.travel(w.player, "Landing"), false, "no travel across the water")
+	finish(w)
+	s.equal(w.stored().data.character.lastFire, "Kaldvik")
+	local again = started("Normal", w.db)
+	s.equal(again.stage.current, 2) s.equal(again.wokeAt, "Kaldvik")
+	cross(again)
+	finish(again)
+	s.equal(again.stored().data.character.lastFire, "Landing")
+end)
+s.test("ferry: nothing across the water, so they stay", function()
+	local w = started("Normal", veteran())
+	w.stage.has = false
+	w.S.interact(w.player, "ferry")
+	s.equal(w.last("Toast")[1], "FerryWaits") assert(w.fighter) s.equal(w.last("Phase")[1], "Play")
+	finish(w)
+end)
+s.test("ferry: menu or leaving in the middle ends clean", function()
+	for _, delay in { 0, 0.002, 0.008, 0.012, 0.03 } do
+		local w = started("Normal", veteran())
+		w.S.interact(w.player, "ferry")
+		task.wait(delay)
+		w.S.toMenu(w.player)
+		s.equal(w.last("Phase")[1], "Menu")
+		task.wait(0.03)
+		s.equal(w.fighter, nil) s.equal(w.last("Phase")[1], "Menu")
+		w.play("Normal")
+		s.equal(w.wokeAt, "Landing") s.equal(w.stage.current, 1)
+		w.S.interact(w.player, "ferry")
+		task.wait(delay)
+		finish(w)
+		task.wait(0.03)
+		s.equal(w.fighter, nil) s.equal(w.stored().lock, nil) s.equal(w.stored().data.character.flags.arrival2, nil)
+	end
+end)
+local function acrossWater(flags, db)
+	local w = started("Normal", db or veteran({ fires = { "AudsFarm" }, lastFire = "AudsFarm", flags = flags or { arrival2 = true } }))
+	task.wait(0.03)
+	return w
+end
+local function hear(w, name, choice)
+	local n = w.count("PlayTalk")
+	w.S.interact(w.player, "talk_" .. name)
+	s.equal(w.count("PlayTalk"), n + 1, "PlayTalk") s.equal(w.fighter.state, "Scene")
+	local id = w.last("PlayTalk")[1]
+	w.S.talkDone(w.player, id, choice)
+	w.until_("the end of the talk", function() return w.fighter.state == "Idle" end)
+	task.wait(0.06)
+	return id
+end
+s.test("talks: three jarls, one carried, choices final, gates and guards follow", function()
+	local w = acrossWater()
+	s.equal(hear(w, "Aud"), "Aud") s.equal(hear(w, "Aud"), "AudAgain")
+	s.equal(hear(w, "Asgrim"), "Asgrim", "without an answer it is not heard")
+	s.equal(hear(w, "Asgrim", "carry"), "Asgrim")
+	s.equal(w.gates.open, "Hollowness") s.equal(table.concat(w.enemy.extra, ","), "Hollowness") s.equal(w.last("Toast")[1], "GateOpens")
+	w.S.interact(w.player, "talk_Asgrim")
+	w.S.talkDone(w.player, "AsgrimAgain", "keep")
+	task.wait(0.01)
+	s.equal(w.fighter.state, "Scene", "nothing to choose the second time")
+	w.S.talkDone(w.player, "AsgrimAgain")
+	w.until_("end", function() return w.fighter.state == "Idle" end)
+	local flags = w.last("Profile")[1].character.flags
+	assert(flags.asgrim and flags.asgrim_carried and not flags.asgrim_kept)
+	hear(w, "Thyra", "keep") hear(w, "Orm", "keep")
+	s.equal(w.last("Toast")[1], "JarlsHeard") s.equal(w.gates.open, "Hollowness") s.equal(#w.enemy.extra, 1)
+	finish(w)
+	local again = acrossWater(nil, w.db)
+	s.equal(again.gates.open, "Hollowness") s.equal(again.enemy.halls, "Hollowness", "the extra guards are on the road again")
+	finish(again)
+end)
+s.test("talks: far away, wrong names, wrong order and nonsense change nothing", function()
+	local w = acrossWater()
+	for _, id in { "talk_", "talk_Signe", "talk_asgrim", "talk_AsgrimAgain", "talk_Asgrim_1" } do w.S.interact(w.player, id) end
+	w.S.talkDone(w.player, "Asgrim", "carry")
+	s.equal(w.count("PlayTalk"), 0)
+	w.fighter.root.Position = w.env.Vector3.new(25, 7, 0)
+	task.wait(0.02)
+	w.S.interact(w.player, "talk_Orm")
+	s.equal(w.count("PlayTalk"), 0) s.equal(w.fighter.state, "Idle")
+	w.fighter.root.Position = w.env.Vector3.new(0, 7, 0)
+	task.wait(0.03)
+	w.S.interact(w.player, "talk_Orm") w.S.interact(w.player, "talk_Orm") w.S.interact(w.player, "ferry")
+	s.equal(w.count("PlayTalk"), 1) s.equal(w.stage.swaps, 1)
+	for _, junk in { 0 / 0, {}, true, string.rep("y", 999) } do w.S.talkDone(w.player, junk, junk) w.S.talkDone(w.player, "Orm", junk) end
+	w.S.talkDone(w.player, "Orm", "burn") w.S.talkDone(w.player, "Thyra", "carry") w.S.sceneDone(w.player, "Orm")
+	task.wait(0.01)
+	s.equal(w.fighter.state, "Scene")
+	w.S.talkDone(w.player, "Orm", "keep") w.S.talkDone(w.player, "Orm", "carry")
+	w.until_("end", function() return w.fighter.state == "Idle" end)
+	local flags = w.last("Profile")[1].character.flags
+	assert(flags.orm_kept and not flags.orm_carried and not flags.thyra)
+	finish(w)
+end)
+s.test("talks: silence, death, menu and leaving in the middle end clean", function()
+	local w = acrossWater()
+	w.S.SceneTimeout = 3
+	w.S.interact(w.player, "talk_Thyra")
+	w.until_("timeout", function() return w.fighter.state == "Idle" end)
+	w.S.talkDone(w.player, "Thyra", "carry")
+	task.wait(0.01)
+	w.S.SceneTimeout = 150
+	w.S.interact(w.player, "talk_Thyra")
+	w.Combat.kill(w.fighter, "Rower")
+	w.S.talkDone(w.player, "Thyra", "carry")
+	w.phase("Dead") w.phase("Play")
+	task.wait(0.03)
+	w.S.interact(w.player, "talk_Thyra")
+	w.S.toMenu(w.player) w.S.talkDone(w.player, "Thyra", "carry")
+	s.equal(w.last("Phase")[1], "Menu")
+	task.wait(0.03)
+	w.play("Normal")
+	w.S.interact(w.player, "talk_Thyra")
+	finish(w)
+	w.S.talkDone(w.player, "Thyra", "carry")
+	task.wait(0.02)
+	s.equal(w.stored().data.character.flags.thyra, nil) s.equal(w.stored().lock, nil)
+end)
+s.test("Canvas: shut until all three are heard, intro, reward, Ending2, and he stays gone", function()
+	local w = acrossWater({ arrival2 = true, asgrim = true, asgrim_kept = true, thyra = true, thyra_kept = true })
+	s.equal(w.boss.state, "none") s.equal(w.boss.sealed, true)
+	hear(w, "Orm", "keep")
+	s.equal(w.boss.kind, "Canvas") s.equal(w.boss.sealed, false)
+	w.boss.isInside = true
+	w.until_("intro", function() return w.count("PlayScene", "CanvasIntro") == 1 end)
+	w.S.sceneDone(w.player, "CanvasIntro")
+	w.until_("fight", function() return w.boss.state == "engaged" end)
+	w.until_("bar", function() return w.last("Boss")[2] == "The One in Canvas" end)
+	w.S.interact(w.player, "ferry") w.S.interact(w.player, "talk_Orm")
+	assert(w.fighter and w.fighter.state == "Idle", "no way out of the fight")
+	w.boss.state = "none"
+	w.require("ServerScriptService/Saltgrave/BossAI").onSlain("Canvas")
+	finish(w) -- gone before the last scene: it is still owed
+	local c = w.stored().data.character
+	assert(c.flags.canvas and c.flags.redsocks and not c.flags.ending2) s.equal(c.toll, 1500) s.equal(c.weapons.Oar, nil)
+	local again = acrossWater(nil, w.db)
+	again.until_("Ending2", function() return again.count("PlayScene", "Ending2") == 1 end)
+	again.S.sceneDone(again.player, "Ending2")
+	again.until_("play", function() return again.fighter.state == "Idle" end)
+	s.equal(again.boss.state, "none") s.equal(again.boss.sealed, false)
+	finish(again)
+	assert(again.stored().data.character.flags.ending2)
+end)
+s.test("Hardcore death across the water: the next one starts on the shore", function()
+	local w = started("Hardcore", veteran({ fires = { "AudsFarm" }, lastFire = "AudsFarm", flags = { arrival2 = true } }))
+	s.equal(w.stage.current, 2)
+	w.Combat.kill(w.fighter, "Rower")
+	w.phase("Menu")
+	w.play("Hardcore")
+	s.equal(w.stage.current, 1) s.equal(w.wokeAt, "Spawn")
+	finish(w)
 end)
 s.test("server shutdown stores everyone in time", function()
 	local w = started("Normal")

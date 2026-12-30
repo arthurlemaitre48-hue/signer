@@ -1,6 +1,7 @@
-"""The four figures as blocky avatars: cubic limbs on the R15 joints, faces drawn on the front of a square head.
+"""The figures of chapter 1 as blocky avatars: cubic limbs on the R15 joints, faces drawn on the front of a square head.
 
 Faces are SurfaceGuis made of plain Frames, so they need no image upload. Every face here is our own design.
+Chapter 2 is in blocky_halls.py, with the same verbs.
 """
 from __future__ import annotations
 
@@ -17,8 +18,9 @@ H, T, L = "Head", "UpperTorso", "LowerTorso"
 
 
 # -- faces ---------------------------------------------------------------------
-def face(r: Rig, marks):
-    """marks: (x, y, w, h, colour[, turn, roundness 0..1]) in canvas pixels, centre based, as the viewer sees it."""
+def face(r: Rig, marks, cover=None):
+    """`cover` names a box over the head that carries the face instead of the head itself.
+    marks: (x, y, w, h, colour[, turn, roundness 0..1]) in canvas pixels, centre based, as the viewer sees it."""
     gui = Inst("SurfaceGui", "Face", Face="Front", SizingMode="FixedSize", CanvasSize=(PX, PX), LightInfluence=0.7, ZOffset=0.02,
                ClipsDescendants=True, ResetOnSpawn=False, MaxDistance=180)
     for i, m in enumerate(marks):
@@ -29,7 +31,8 @@ def face(r: Rig, marks):
         if soft:
             f.add(Inst("UICorner", "Corner", **{f"{c}Radius": (soft / 2, 0) for c in ("TopLeft", "TopRight", "BottomLeft", "BottomRight")}))
         gui.add(f)
-    r.bones[H].add(gui)
+    host = r.bones[H] if cover is None else next(p for p in r.model.children if p.name == cover)
+    host.add(gui)
 
 
 def both(*marks):

@@ -1,6 +1,7 @@
 --!strict
 -- Finds places in Workspace.World and answers questions about its geometry.
 local CollectionService = game:GetService("CollectionService")
+local Chapters = require(script.Parent.Chapters)
 
 local WorldMap = {}
 
@@ -31,12 +32,13 @@ function WorldMap.marker(name: string): CFrame
 	return CFrame.new(0, 12, 0)
 end
 
-function WorldMap.enemyMarkers(): { BasePart }
+-- halls: the halls whose road has its extra guards.
+function WorldMap.enemyMarkers(halls: { string }?): { BasePart }
 	local out: { BasePart } = {}
 	local markers = child("Markers")
 	if markers then
 		for _, m in markers:GetChildren() do
-			if m:IsA("BasePart") and m.Name:match("^Enemy_") then
+			if m:IsA("BasePart") and (m.Name:match("^Enemy_") or (halls and table.find(halls, m.Name:match("^Extra_(.+)_%d+$") or ""))) then
 				table.insert(out, m)
 			end
 		end
@@ -64,7 +66,32 @@ function WorldMap.fire(id: string): Fire?
 	return nil
 end
 
+-- Whose colours are worn here: what the marker says, else the hall whose fire is nearest.
+function WorldMap.hallOf(marker: BasePart): string
+	local said = marker:GetAttribute("Hall")
+	if type(said) == "string" and table.find(Chapters.Halls, said) then
+		return said
+	end
+	local best, nearest = Chapters.Halls[1], math.huge
+	for _, hall in Chapters.Halls do
+		local fire = WorldMap.fire(hall)
+		if fire then
+			local away = fire.position - marker.Position
+			local d = math.sqrt(away.X * away.X + away.Z * away.Z)
+			if d < nearest then
+				best, nearest = hall, d
+			end
+		end
+	end
+	return best
+end
+
 local solid: RaycastParams? = nil
+
+-- Another world is open: forget the old one.
+function WorldMap.reset()
+	solid = nil
+end
 
 -- World geometry only: never characters, markers or loose effects.
 local function params(): RaycastParams
@@ -77,14 +104,24 @@ local function params(): RaycastParams
 	p.IgnoreWater = true
 	p.RespectCanCollide = true
 	local list: { Instance } = { workspace.Terrain }
+	local markers = child("Markers")
+	for _, hall in Chapters.Halls do
+		-- A shut hall gate stops sight, blows and feet. An open one does not collide and is ignored.
+		local gate = if markers then markers:FindFirstChild(`Gate_{hall}`) else nil
+		if gate then
+			table.insert(list, gate)
+		end
+	end
+	local found = 0
 	for _, name in { "Props", "Fires" } do
 		local folder = child(name)
 		if folder then
 			table.insert(list, folder)
+			found += 1
 		end
 	end
 	p.FilterDescendantsInstances = list
-	if #list == 3 then
+	if found == 2 then
 		solid = p
 	end
 	return p
