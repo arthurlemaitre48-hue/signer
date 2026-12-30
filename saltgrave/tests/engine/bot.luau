@@ -125,6 +125,11 @@ do
 	local MR = E.require("server", game:GetService("ServerScriptService").Saltgrave.MotionRules)
 	MR.Capacity, MR.PerSecond = 1e9, 1e9
 end
+do
+	local dressed = 0
+	for h in E.tagged.Hero or {} do if h:FindFirstChild("HeroPiece") then dressed += 1 end end
+	check("sculpted props are worn", dressed > 3, dressed)
+end
 errors("movement and actions")
 
 -- fighting bot. Uses real input only; it turns the body the way lock-on would.
@@ -300,7 +305,7 @@ errors("Hardcore")
 
 -- no DataStores at all, and broken voices
 E.leave()
-E.storeMode, E.ttsFails, phases, view = "down", true, {}, nil
+E.storeMode, E.ttsFails, E.noMeshes, phases, view = "down", true, true, {}, nil
 E.join(2002) listen()
 until_(120, function() return view ~= nil and phase() == "Menu" end)
 check("game opens without saves and says so", view ~= nil and view.saving == false)
@@ -308,6 +313,7 @@ errors("no DataStore")
 E.close()
 print(`hits: {serde.encode("json", hits)}  toasts: {table.concat(toasts, ",")}`)
 print(`sounds {E.stats.sounds}, particles {E.stats.particles}, rays {E.stats.rays}, steps {E.steps}, real {math.floor(os.clock() - t0)}s`)
+print(`sculpted meshes built {E.stats.meshes or 0}, triangles {E.stats.triangles or 0}`)
 local uniq = {}
 for _, w in E.warnings do uniq[w] = (uniq[w] or 0) + 1 end
 for w, n in uniq do print(`WARN x{n} {w:sub(1, 300)}`) end

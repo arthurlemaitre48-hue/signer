@@ -9,7 +9,7 @@ shading of the full sculpt.
 from __future__ import annotations
 
 import zlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import fast_simplification
 import numpy as np
@@ -296,19 +296,6 @@ def sculpt(f, lo, hi, step, tris, material, color, ao=None, ao_reach=None, eps=N
     return s
 
 
-def flow_uv(s: Section, u, v, scale):
-    """UVs from a flow (u across in radians, wraps at 2 pi; v along, studs). Splits the wrap seam."""
-    tiles = max(1, round(scale[0]))
-    u = np.asarray(u, F) / (2 * np.pi) * tiles
-    tu = u[s.tri]
-    span = np.ptp(tu, axis=1) > tiles / 2
-    key = s.tri.astype(np.int64) * 2 + ((tu < tu.max(1, keepdims=True) - tiles / 2) & span[:, None])
-    uq, inv = np.unique(key, return_inverse=True)
-    i = uq // 2
-    uv = np.stack([u[i] + tiles * (uq % 2), np.asarray(v, F)[i] * scale[1]], 1).astype(F)
-    return Section(s.material, s.pos[i], s.nrm[i], s.col[i], inv.reshape(-1, 3).astype(np.int32), uv)
-
-
 def join(parts):
     """Several sections of one material -> one."""
     o, pos, nrm, col, tri, uv = 0, [], [], [], [], []
@@ -372,14 +359,13 @@ class Packed:
     center: np.ndarray
     size: np.ndarray
     tint: np.ndarray
-    pos: np.ndarray  # u16
+    pos: np.ndarray  # u16, 0..4095
     oct: np.ndarray  # u8
-    uv: np.ndarray  # u16
-    uv_lo: np.ndarray
-    uv_size: np.ndarray
+    chart: np.ndarray  # u8, axis * 2 + side
     col: np.ndarray  # u8
     tri: np.ndarray  # u16
-    raw: Section = field(repr=False, default=None)
+    long: int  # axis the texture's v follows
+    uv_scale: float
 
 
 def oct_encode(n):
@@ -392,58 +378,79 @@ def oct_encode(n):
     return np.round((np.stack([x, y], 1) * 0.5 + 0.5) * 255).astype(np.uint8)
 
 
-def unwrap(s: Section) -> Section:
-    """Box projection in studs. Each triangle takes its main axis; vertices split where charts meet.
-    v runs along the mesh's longest axis so grain and weave follow the form."""
-    if s.uv is not None:
-        return s
+def long_axis(s: Section) -> int:
+    return int(np.argmax(np.ptp(s.pos, axis=0))) if s.material in ("wood", "bark", "hair") else 1
+
+
+def box_uv(p, chart, long, scale):
+    """UV of a point on one side of the box. MeshCodec.luau does the same sum."""
+    uv = np.zeros((len(p), 2), F)
+    for axis in range(3):
+        v = long if long != axis else (1 if axis != 1 else 2)
+        u = 3 - axis - v
+        even = 1 if (v - u) % 3 == 1 else -1  # right-handed frames, so normal maps never flip
+        for sg in (0, 1):
+            m = chart == axis * 2 + sg
+            uv[m, 0] = p[m, u] * even * (1 if sg else -1)
+            uv[m, 1] = -p[m, v]
+    return uv * scale
+
+
+def split_charts(s: Section):
+    """Each triangle takes its main axis; vertices are doubled where charts meet."""
     a, b, c = (s.pos[s.tri[:, k]] for k in range(3))
     fn = np.cross(b - a, c - a)
-    size = np.ptp(s.pos, axis=0)
-    long = int(np.argmax(size)) if s.material in ("wood", "bark", "hair") else 1
     ax = np.argmax(np.abs(fn), axis=1)
-    sign = fn[np.arange(len(fn)), ax] >= 0
-    chart = ax * 2 + sign
-    key = s.tri.astype(np.int64) * 6 + chart[:, None]
-    uniq, inv = np.unique(key, return_inverse=True)
-    vi, ch = uniq // 6, uniq % 6
-    p = s.pos[vi]
-    uv = np.zeros((len(vi), 2), F)
-    for axis in range(3):
-        o = [i for i in range(3) if i != axis]
-        vax = long if long in o else (1 if 1 in o else 2)
-        uax = o[0] if o[1] == vax else o[1]
-        # right-handed frame so normal maps never flip
-        e = np.zeros((3, 3))
-        e[0, uax], e[1, vax], e[2, axis] = 1, 1, 1
-        flip = np.linalg.det(e)
-        for sg in (0, 1):
-            m = ch == axis * 2 + sg
-            uv[m, 0] = p[m, uax] * flip * (1 if sg else -1)
-            uv[m, 1] = -p[m, vax]
-    uv *= UV_SCALE[s.material]
-    return Section(s.material, p, s.nrm[vi], s.col[vi], inv.reshape(-1, 3).astype(np.int32), uv)
+    chart = ax * 2 + (fn[np.arange(len(fn)), ax] >= 0)
+    # let small islands join their neighbours: fewer seams, fewer vertices
+    from scipy.sparse import coo_matrix
+    n = len(s.pos)
+    for _ in range(3):
+        votes = np.stack([np.bincount(s.tri.ravel(), np.repeat(chart == k, 3).astype(float), n)[s.tri].sum(1) for k in range(6)], 1)
+        face = np.abs(fn) / (np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12)
+        votes *= np.repeat(face, 2, 1) > 0.42
+        votes[np.arange(len(chart)), chart] += 1.5
+        # never the far side of the box
+        votes *= np.stack([fn[:, k // 2] * (1 if k % 2 else -1) > 0 for k in range(6)], 1)
+        chart = np.where(votes.max(1) > 0, votes.argmax(1), chart)
+    uniq, inv = np.unique(s.tri.astype(np.int64) * 6 + chart[:, None], return_inverse=True)
+    vi = uniq // 6
+    return Section(s.material, s.pos[vi], s.nrm[vi], s.col[vi], inv.reshape(-1, 3).astype(np.int32)), (uniq % 6).astype(np.uint8)
+
+
+def unwrap(s: Section) -> Section:
+    q, chart = split_charts(s)
+    q.uv = box_uv(q.pos, chart, long_axis(s), UV_SCALE[s.material])
+    return q
+
+
+def tidy(tri, n):
+    """Triangles in neighbour order, so that indices point a short way back."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import reverse_cuthill_mckee
+    m = len(tri)
+    inc = coo_matrix((np.ones(m * 3, np.int32), (np.repeat(np.arange(m), 3), tri.ravel())), (m, n)).tocsr()
+    adj = (inc @ inc.T).tocsr()
+    adj.data[:] = adj.data >= 2
+    adj.eliminate_zeros()
+    return tri[reverse_cuthill_mckee(adj, symmetric_mode=True)]
 
 
 def pack(s: Section) -> Packed:
-    s = unwrap(s)
+    long = long_axis(s)
+    s, chart = split_charts(s)
     t = s.tri[(s.tri[:, 0] != s.tri[:, 1]) & (s.tri[:, 1] != s.tri[:, 2]) & (s.tri[:, 0] != s.tri[:, 2])]
-    # order triangles and vertices so neighbours sit together
+    t = tidy(t, len(s.pos))
     used, first = np.unique(t.ravel(), return_index=True)
     order = used[np.argsort(first)]
     back = np.full(len(s.pos), -1)
     back[order] = np.arange(len(order))
     t = back[t]
-    pos, nrm, col, uv = s.pos[order], s.nrm[order], s.col[order], s.uv[order]
+    pos, nrm, col = s.pos[order], s.nrm[order], s.col[order]
     if len(pos) >= 60_000 or len(t) > 20_000:
         raise ValueError(f"{s.material}: {len(pos)} vertices, {len(t)} triangles is over the EditableMesh limit")
     lo, hi = pos.min(0), pos.max(0)
     size = np.maximum(hi - lo, 1e-3)
-    ulo = uv.min(0)
-    # whole tiles can go; keeps numbers small
-    uv = uv - np.floor(ulo)
-    ulo, usz = uv.min(0), np.maximum(np.ptp(uv, axis=0), 1e-3)
     tint = np.maximum(np.percentile(col, 99, axis=0), 0.02)
-    return Packed(s.material, (lo + hi) / 2, size, tint,
-                  np.round((pos - lo) / size * 65535).astype("<u2"), oct_encode(nrm), np.round((uv - ulo) / usz * 65535).astype("<u2"), ulo, usz,
-                  np.round(np.clip(col / tint, 0, 1) * 255).astype(np.uint8), t.astype("<u2"), Section(s.material, pos, nrm, col, t, uv))
+    return Packed(s.material, (lo + hi) / 2, size, tint, np.round((pos - lo) / size * 4095).astype("<u2"), oct_encode(nrm), chart[order],
+                  np.round(np.clip(col / tint, 0, 1) * 255).astype(np.uint8), t.astype("<u2"), long, UV_SCALE[s.material])

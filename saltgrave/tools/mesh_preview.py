@@ -35,7 +35,7 @@ const pm=new T.PMREMGenerator(R);S.environment=pm.fromScene(E,.02).texture;S.env
 const L=new T.DirectionalLight(0xffe2c4,3.1);L.castShadow=true;L.shadow.mapSize.set(2048,2048);L.shadow.normalBias=.012;L.shadow.radius=3;S.add(L,L.target);
 const rim=new T.DirectionalLight(0x9fc0ee,1.5);S.add(rim,rim.target);
 const tex={};for(const [k,m] of Object.entries(D.maps)){const mk=(s,c)=>{const t=new T.DataTexture(b64(s,Uint8Array),m.n,m.n);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;return t};tex[k]={n:mk(m.normal),r:mk(m.rough),metal:m.metal}}
-const MATS={};function mat(k){return MATS[k]??=new T.MeshStandardMaterial({vertexColors:true,normalMap:tex[k].n,normalScale:new T.Vector2(1,1),roughnessMap:tex[k].r,roughness:1,metalness:tex[k].metal})}
+const MATS={};function mat(k){return MATS[k]??=new T.MeshStandardMaterial({side:(k==='needle'||k==='snow')?T.DoubleSide:T.FrontSide,vertexColors:true,normalMap:tex[k].n,normalScale:new T.Vector2(1,1),roughnessMap:tex[k].r,roughness:1,metalness:tex[k].metal})}
 let G=[];
 window.shoot=s=>{for(const g of G)S.remove(g);G=[];R.setSize(s.w,s.h);
  const box=new T.Box3();
@@ -77,7 +77,7 @@ def render(meshes: dict, shots: list[dict]):
     from builder import mesh_detail
     maps = {}
     for k in {s.material for m in meshes.values() for s in m}:
-        n, r = mesh_detail.maps(k)
+        n, r = (m[::-1] for m in mesh_detail.maps(k))  # GL samples from the bottom row
         full = np.full(n.shape[:2] + (4,), 255, np.uint8)
         full[..., :3] = n
         rough = np.repeat(r[..., None], 4, 2)

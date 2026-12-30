@@ -25,7 +25,7 @@ API = "https://apis.roblox.com/assets/v1"
 TYPES = {".png": ("Image", "image/png"), ".ogg": ("Audio", "audio/ogg")}
 MAX_BYTES = 20 * 1024 * 1024
 # Roblox limits audio uploads per month. The sounds the game leans on go first.
-FIRST = ["music/menu_theme", "sfx/wind_loop", "sfx/axe_hit", "sfx/axe_swing", "sfx/parry", "sfx/block", "music/boss_theme",
+FIRST = ["music/menu_theme", "voice/BossIntro_1_1", "voice/BossIntro_1_3", "sfx/wind_loop", "sfx/axe_hit", "sfx/axe_swing", "sfx/parry", "sfx/block", "music/boss_theme",
          "sfx/sea_loop", "sfx/step_snow1", "sfx/fire_loop", "sfx/boss_roar", "sfx/death", "music/ending_theme"]
 
 

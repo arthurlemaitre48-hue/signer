@@ -973,6 +973,44 @@ M.TeleportService = { TeleportAsync = function() end, ReserveServer = function()
 M.HapticService = { SetMotor = function() end, IsVibrationSupported = function() return false end, IsMotorSupported = function() return false end }
 M.Lighting = { GetSunDirection = function() return V3.new(0.3, 0.3, 0.9).Unit end, GetMinutesAfterMidnight = function() return 600 end, SetMinutesAfterMidnight = function() end }
 M.LogService = {}
+-- Editable meshes and images: enough to run the real builder and check the shapes it hands over.
+local function fakeContent(object) local p = newproxy(true) TYPES[p] = "Content" getmetatable(p).__index = { Object = object } return p end
+E.noMeshes = false
+M.AssetService = {
+	CreateEditableMesh = function() if E.noMeshes then error("EditableMesh is not enabled for this experience", 0) end local p = wrapNew("EditableMesh") D[p].counts = {} D[p].faces = {} return p end,
+	CreateEditableImage = function(_, _, o) if E.noMeshes then error("EditableImage is not enabled", 0) end assert(typeof(o.Size) == "Vector2" and o.Size.X <= 1024) local p = wrapNew("EditableImage") D[p].size = o.Size return p end,
+	CreateDataModelContentAsync = function(_, _, c) assert(typeof(c) == "Content") task.wait() return EnumShim.CreateContentResult.Success, c end,
+	CreateSurfaceAppearanceAsync = function(_, _, maps) for k, v in maps do assert(table.find({ "ColorMap", "NormalMap", "RoughnessMap", "MetalnessMap" }, k) and typeof(v) == "Content") end task.wait() return wrapNew("SurfaceAppearance") end,
+	CreateMeshPartAsync = function(_, _, c)
+		task.wait()
+		assert(typeof(c) == "Content")
+		local d = D[c.Object]
+		assert(#d.faces > 0 and d.counts.Vertex <= 60000 and #d.faces <= 20000, "mesh over the limits")
+		E.stats.meshes, E.stats.triangles = (E.stats.meshes or 0) + 1, (E.stats.triangles or 0) + #d.faces
+		return wrapNew("MeshPart")
+	end,
+}
+M.EditableMesh = {
+	Destroy = function(_, d) d.destroyed = true end,
+	BatchAdd = function(_, d, kind, a, b)
+		local n = kind.Name
+		local base = d.counts[n] or 0
+		local want = ({ Vertex = "Vector3", Normal = "Vector3", UV = "Vector2", Color = "Color3", Face = "table" })[n]
+		local ids = table.create(#a)
+		for i, v in a do
+			if typeof(v) ~= want then error(`BatchAdd {n}: expected {want}, got {typeof(v)}`) end
+			if n == "Face" then for c = 1, 3 do assert(v[c] >= 1 and v[c] <= d.counts.Vertex, "face uses an unknown vertex") end table.insert(d.faces, v)
+			elseif n ~= "Color" and v ~= v then error("NaN in mesh") end
+			ids[i] = base + i
+		end
+		assert(b == nil or #b == #a)
+		d.counts[n] = base + #a
+		return ids
+	end,
+	BatchSetFaceAttributes = function(_, d, faces, ids) assert(#faces == #ids and #faces == #d.faces) end,
+	RemoveUnused = function() return {} end,
+}
+M.EditableImage = { Destroy = function(_, d) d.destroyed = true end, WritePixelsBuffer = function(_, d, _p, size, b) assert(size == d.size and buffer.len(b) == size.X * size.Y * 4, "wrong pixel count") end }
 M.MaterialService = { GetMaterialVariant = function() return nil end }
 M.DataModel = { BindToClose = function(_, _, f) E.onClose = E.onClose or {} table.insert(E.onClose, f) end, IsLoaded = function() return true end }
 local function store(name)
@@ -1148,6 +1186,7 @@ function envFor(scriptInst, side)
 	}
 	for _, k in { "Vector3", "Vector2", "CFrame", "Color3", "UDim2", "UDim", "Enum", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "Rect", "Region3", "Ray", "BrickColor", "Font", "PhysicalProperties", "Content", "Vector3int16", "Region3int16", "Vector2int16", "Faces", "Axes" } do env[k] = rbx[k] end
 	env.Enum = EnumShim
+	env.Content = { fromObject = fakeContent, fromUri = function(u) return u end, none = nil }
 	return env
 end
 

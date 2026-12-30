@@ -73,7 +73,7 @@ class Rigs(unittest.TestCase):
                     self.assertIn(p, [q for q in m.children] + m.find("Weapon").children if m.find("Weapon") else m.children)
 
     def test_standing_on_the_ground(self):
-        heights = {"Ylva": 5.6, "Draugr": 5.6, "Shieldman": 5.85, "Hallvard": 8.5}
+        heights = {"Ylva": 6.0, "Draugr": 6.0, "Shieldman": 6.35, "Hallvard": 8.4}
         for name, m in RIGS.items():
             hum, root = m.find("Humanoid"), m["PrimaryPart"]
             self.assertEqual(root.name, "HumanoidRootPart")
@@ -96,6 +96,14 @@ class Rigs(unittest.TestCase):
             for a in ("Grip", "OffGrip", "TrailA", "TrailB"):
                 self.assertTrue(h.find(a), a)
             self.assertLess(h.find("TrailA")["CFrame"].p[2], h.find("Grip")["CFrame"].p[2] - 1)
+
+    def test_faces_are_drawn(self):
+        seen = set()
+        for name, m in RIGS.items():
+            gui = m.find("Head").find("Face")
+            self.assertGreater(len(gui.children), 8, name)
+            seen.add(tuple((f["Position"], f["Size"], f["BackgroundColor3"]) for f in gui.children))
+        self.assertEqual(len(seen), 4, "two figures share a face")
 
     def test_serialises(self):
         doc = Writer().document([Inst("ServerStorage", "ServerStorage", [build_rigs(), build_weapons()])])

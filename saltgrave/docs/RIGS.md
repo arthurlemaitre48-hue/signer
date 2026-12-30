@@ -9,120 +9,120 @@ parts, welded to `LeftHand`; its face looks along the attachment `LeftHand.Shiel
 To lay a mesh over a limb: hide the limb and the details whose `Limb` matches, then weld the mesh to the limb.
 `CloakPanel1..3` hang on extra Motor6Ds `Cloak1..3` (UpperTorso, then each other) which the animator swings.
 
-## Rigs/Ylva (191 parts)
+## Rigs/Ylva (111 parts)
 
 | Limb | size | center | joint at | details welded to it |
 |---|---|---|---|---|
 | HumanoidRootPart | 2.00 2.00 1.00 | 0.00 3.00 0.00 | - | - |
-| LowerTorso | 0.98 0.72 0.66 | 0.00 2.86 0.00 | 0.00 2.85 0.00 | TunicFront, TunicBack, Belt x8, Buckle x2, Horn x2, KnifeSheath, KnifeHandle, RopeCoil x3 |
-| UpperTorso | 1.22 1.40 0.74 | 0.00 3.82 0.00 | 0.00 3.15 0.00 | TunicWaist, Jerkin x2, Lace x4, Throat, Collar x8, ChestStrap, Braid x8, BraidTie, Mantle x7, MantleCollar x9, Clasp x2, ClaspPin |
-| Head | 0.66 0.84 0.72 | 0.00 4.98 -0.05 | 0.00 4.55 0.00 | Jaw, Nose x2, EyeSocket x2, Eye x2, Brow x2, Cheek x2, Mouth, Lip, Hair x4, Hood x2, HoodRim x10 |
-| RightUpperArm | 0.40 1.12 0.42 | 0.76 3.82 0.00 | 0.76 4.30 0.00 | ShoulderCap, SleeveHem |
-| RightLowerArm | 0.36 1.00 0.38 | 0.76 2.88 0.00 | 0.76 3.32 0.00 | ElbowJoint, ArmWrap x3, GloveCuff |
-| RightHand | 0.30 0.40 0.42 | 0.76 2.22 0.00 | 0.76 2.42 0.00 | WristJoint, Finger x4, FingerTips, Thumb, GloveWear |
-| LeftUpperArm | 0.40 1.12 0.42 | -0.76 3.82 0.00 | -0.76 4.30 0.00 | ShoulderCap, SleeveHem |
-| LeftLowerArm | 0.36 1.00 0.38 | -0.76 2.88 0.00 | -0.76 3.32 0.00 | ElbowJoint, ArmWrap x3, GloveCuff |
-| LeftHand | 0.30 0.40 0.42 | -0.76 2.22 0.00 | -0.76 2.42 0.00 | WristJoint, Finger x4, FingerTips, Thumb, GloveWear |
-| RightUpperLeg | 0.50 1.30 0.54 | 0.33 2.17 0.00 | 0.33 2.78 0.00 | TunicHem x5 |
-| RightLowerLeg | 0.38 1.24 0.42 | 0.33 0.98 0.00 | 0.33 1.55 0.00 | KneeJoint, Calf, LegWrap x4, BootShaft, BootCuff |
-| RightFoot | 0.40 0.36 1.00 | 0.33 0.18 -0.16 | 0.33 0.36 0.00 | AnkleJoint, BootSole, BootToe, BootStrap |
-| LeftUpperLeg | 0.50 1.30 0.54 | -0.33 2.17 0.00 | -0.33 2.78 0.00 | TunicHem x5 |
-| LeftLowerLeg | 0.38 1.24 0.42 | -0.33 0.98 0.00 | -0.33 1.55 0.00 | KneeJoint, Calf, LegWrap x4, BootShaft, BootCuff |
-| LeftFoot | 0.40 0.36 1.00 | -0.33 0.18 -0.16 | -0.33 0.36 0.00 | AnkleJoint, BootSole, BootToe, BootStrap |
-| CloakPanel1 | 1.15 1.11 0.07 | 0.00 3.81 0.45 | 0.00 4.34 0.45 | CloakFold x5 |
-| CloakPanel2 | 1.36 1.04 0.07 | 0.00 2.80 0.50 | 0.00 3.29 0.50 | CloakFold x5 |
-| CloakPanel3 | 1.52 0.91 0.07 | 0.00 1.88 0.55 | 0.00 2.31 0.55 | CloakFold x5 |
+| LowerTorso | 1.90 0.64 0.95 | 0.00 2.80 0.00 | 0.00 2.85 0.00 | Belt, Buckle x2, Horn x2, KnifeSheath, KnifeHandle, RopeCoil x3 |
+| UpperTorso | 1.90 1.50 0.95 | 0.00 3.85 0.00 | 0.00 3.15 0.00 | Jerkin, JerkinGap, Lace x8, ChestStrap, Mantle x3, Clasp x2, Braid x6, BraidTie |
+| Head | 1.24 1.24 1.24 | 0.00 5.22 0.00 | 0.00 4.55 0.00 | Hood x5, HoodRim x3, Hair x3 |
+| RightUpperArm | 0.82 1.28 0.86 | 1.38 3.96 0.00 | 1.38 4.30 0.00 | ElbowJoint, MantleSleeve |
+| RightLowerArm | 0.80 0.94 0.84 | 1.38 2.87 0.00 | 1.38 3.32 0.00 | ArmWrap x2, GloveCuff |
+| RightHand | 0.78 0.42 0.82 | 1.38 2.20 0.00 | 1.38 2.42 0.00 | - |
+| RightUpperLeg | 0.90 1.10 0.92 | 0.48 2.03 0.00 | 0.48 2.78 0.00 | KneeJoint, TunicHem x5 |
+| RightLowerLeg | 0.88 1.14 0.90 | 0.48 0.96 0.00 | 0.48 1.55 0.00 | BootShaft, BootCuff, LegWrap x3 |
+| RightFoot | 0.90 0.40 1.03 | 0.48 0.20 -0.05 | 0.48 0.36 0.00 | BootSole, BootStrap |
+| LeftUpperArm | 0.82 1.28 0.86 | -1.38 3.96 0.00 | -1.38 4.30 0.00 | ElbowJoint, MantleSleeve |
+| LeftLowerArm | 0.80 0.94 0.84 | -1.38 2.87 0.00 | -1.38 3.32 0.00 | ArmWrap x2, GloveCuff |
+| LeftHand | 0.78 0.42 0.82 | -1.38 2.20 0.00 | -1.38 2.42 0.00 | - |
+| LeftUpperLeg | 0.90 1.10 0.92 | -0.48 2.03 0.00 | -0.48 2.78 0.00 | KneeJoint, TunicHem x5 |
+| LeftLowerLeg | 0.88 1.14 0.90 | -0.48 0.96 0.00 | -0.48 1.55 0.00 | BootShaft, BootCuff, LegWrap x3 |
+| LeftFoot | 0.90 0.40 1.03 | -0.48 0.20 -0.05 | -0.48 0.36 0.00 | BootSole, BootStrap |
+| CloakPanel1 | 1.86 1.10 0.10 | 0.00 3.90 0.59 | 0.00 4.42 0.59 | CloakFold x4 |
+| CloakPanel2 | 2.00 1.03 0.10 | 0.00 2.88 0.62 | 0.00 3.37 0.62 | CloakFold x4 |
+| CloakPanel3 | 2.14 0.90 0.10 | 0.00 1.96 0.65 | 0.00 2.39 0.65 | CloakFold x4 |
 
-- Attachment `UpperTorso.LanternAttachment` local (-0.50 -0.47 -0.50)
-- Attachment `RightHand.Grip` local (0.00 -0.02 -0.02)
-- Attachment `LeftHand.OffGrip` local (0.00 -0.02 -0.02)
+- Attachment `UpperTorso.LanternAttachment` local (-0.50 -0.50 -0.60)
+- Attachment `RightHand.Grip` local (0.00 0.00 -0.02)
+- Attachment `LeftHand.OffGrip` local (0.00 0.00 -0.02)
 
-## Rigs/Draugr (177 parts)
+## Rigs/Draugr (123 parts)
 
 | Limb | size | center | joint at | details welded to it |
 |---|---|---|---|---|
 | HumanoidRootPart | 2.00 2.00 1.00 | 0.00 3.00 0.00 | - | - |
-| LowerTorso | 0.86 0.70 0.56 | 0.00 2.86 0.00 | 0.00 2.85 0.00 | TunicFront, TunicBack, RopeBelt x2, RopeEnd |
-| UpperTorso | 1.12 1.36 0.62 | 0.00 3.84 0.03 | 0.00 3.15 0.00 | Sternum, Rib x20, Spine x5, Belly, Collarbone x2, Shoulder x2, Throat, TornTunic x13, Kelp x3, Barnacle x6 |
-| Head | 0.60 0.82 0.70 | 0.00 4.98 -0.05 | 0.00 4.55 0.00 | Jaw, Nose x2, EyeSocket x2, Eye x2, Brow x2, Cheek x2, Mouth, Hair x9, Beard x2 |
-| RightUpperArm | 0.31 1.12 0.33 | 0.76 3.82 0.00 | 0.76 4.30 0.00 | ShoulderCap |
-| RightLowerArm | 0.27 1.00 0.29 | 0.76 2.88 0.00 | 0.76 3.32 0.00 | ElbowJoint, Kelp |
-| RightHand | 0.31 0.41 0.43 | 0.76 2.22 0.00 | 0.76 2.42 0.00 | WristJoint, Finger x4, FingerTips, Thumb |
-| LeftUpperArm | 0.31 1.12 0.33 | -0.76 3.82 0.00 | -0.76 4.30 0.00 | ShoulderCap, TornSleeve x4 |
-| LeftLowerArm | 0.27 1.00 0.29 | -0.76 2.88 0.00 | -0.76 3.32 0.00 | ElbowJoint |
-| LeftHand | 0.31 0.41 0.43 | -0.76 2.22 0.00 | -0.76 2.42 0.00 | WristJoint, Finger x4, FingerTips, Thumb |
-| RightUpperLeg | 0.42 1.30 0.45 | 0.33 2.17 0.00 | 0.33 2.78 0.00 | TunicHem x5, Barnacle x3 |
-| RightLowerLeg | 0.33 1.24 0.35 | 0.33 0.98 0.00 | 0.33 1.55 0.00 | KneeJoint, Calf, BootShaft, BootCuff |
-| RightFoot | 0.40 0.36 1.00 | 0.33 0.18 -0.16 | 0.33 0.36 0.00 | AnkleJoint |
-| LeftUpperLeg | 0.42 1.30 0.45 | -0.33 2.17 0.00 | -0.33 2.78 0.00 | TunicHem x5 |
-| LeftLowerLeg | 0.33 1.24 0.35 | -0.33 0.98 0.00 | -0.33 1.55 0.00 | KneeJoint, Calf, LegWrap x3 |
-| LeftFoot | 0.40 0.36 1.00 | -0.33 0.18 -0.16 | -0.33 0.36 0.00 | AnkleJoint |
-| Handle | 0.14 0.19 2.20 | 0.76 2.20 -0.57 | - | Haft, Carving x7, GripWrap x4, Pommel, AxeSocket, AxePoll, HaftTip, AxeNeck, AxeBit x5, AxeEdge x5, Inlay x2, Rivet x2 |
+| LowerTorso | 1.90 0.64 0.95 | 0.00 2.80 0.00 | 0.00 2.85 0.00 | Belt x2, Knot, RopeEnd |
+| UpperTorso | 1.90 1.50 0.95 | 0.00 3.85 0.00 | 0.00 3.15 0.00 | Rib x4, RibGap x4, TornTunic x5, Canvas, Stitch x4, Kelp x3, Barnacle x4 |
+| Head | 1.24 1.24 1.24 | 0.00 5.22 0.00 | 0.00 4.55 0.00 | Hair x11, Kelp x3 |
+| RightUpperArm | 0.82 1.28 0.86 | 1.38 3.96 0.00 | 1.38 4.30 0.00 | ElbowJoint |
+| RightLowerArm | 0.80 0.94 0.84 | 1.38 2.87 0.00 | 1.38 3.32 0.00 | Kelp x3 |
+| RightHand | 0.78 0.42 0.82 | 1.38 2.20 0.00 | 1.38 2.42 0.00 | - |
+| RightUpperLeg | 0.90 1.10 0.92 | 0.48 2.03 0.00 | 0.48 2.78 0.00 | KneeJoint, TunicHem x5, Barnacle x3 |
+| RightLowerLeg | 0.88 1.14 0.90 | 0.48 0.96 0.00 | 0.48 1.55 0.00 | BootShaft, BootCuff, LegWrap x2 |
+| RightFoot | 0.90 0.40 1.03 | 0.48 0.20 -0.05 | 0.48 0.36 0.00 | BootSole |
+| LeftUpperArm | 0.82 1.28 0.86 | -1.38 3.96 0.00 | -1.38 4.30 0.00 | ElbowJoint, TornSleeve x2 |
+| LeftLowerArm | 0.80 0.94 0.84 | -1.38 2.87 0.00 | -1.38 3.32 0.00 | - |
+| LeftHand | 0.78 0.42 0.82 | -1.38 2.20 0.00 | -1.38 2.42 0.00 | - |
+| LeftUpperLeg | 0.90 1.10 0.92 | -0.48 2.03 0.00 | -0.48 2.78 0.00 | KneeJoint, TunicHem x5 |
+| LeftLowerLeg | 0.88 1.14 0.90 | -0.48 0.96 0.00 | -0.48 1.55 0.00 | BootShaft, BootCuff, LegWrap x2 |
+| LeftFoot | 0.90 0.40 1.03 | -0.48 0.20 -0.05 | -0.48 0.36 0.00 | BootSole |
+| Handle | 0.14 0.19 2.20 | 1.38 2.20 -0.57 | - | Haft, Carving x7, GripWrap x4, Pommel, AxeSocket, AxePoll, HaftTip, AxeNeck, AxeBit x5, AxeEdge x5, Inlay x2, Rivet x2 |
 
-- Attachment `RightHand.Grip` local (0.00 -0.02 -0.02)
-- Attachment `LeftHand.OffGrip` local (0.00 -0.02 -0.02)
+- Attachment `RightHand.Grip` local (0.00 0.00 -0.02)
+- Attachment `LeftHand.OffGrip` local (0.00 0.00 -0.02)
 - Attachment `Handle.Grip` local (0.00 0.00 0.55)
 - Attachment `Handle.TrailA` local (0.00 -0.61 -0.80)
 - Attachment `Handle.TrailB` local (0.00 0.10 -0.90)
 - Attachment `Handle.OffGrip` local (0.00 0.00 1.05)
 
-## Rigs/Shieldman (243 parts)
+## Rigs/Shieldman (196 parts)
 
 | Limb | size | center | joint at | details welded to it |
 |---|---|---|---|---|
-| HumanoidRootPart | 2.06 2.06 1.03 | 0.00 3.09 0.00 | - | - |
-| LowerTorso | 1.09 0.74 0.74 | 0.00 2.95 0.00 | 0.00 2.94 0.00 | TunicFront, TunicBack, Belt x8, Buckle x2 |
-| UpperTorso | 1.38 1.44 0.87 | 0.00 3.93 0.00 | 0.00 3.24 0.00 | ArmourPlate x33, TunicWaist, Mantle x2, ArmourStrap x2, Throat, Barnacle x4, Kelp |
-| Head | 0.68 0.87 0.74 | 0.00 5.13 -0.05 | 0.00 4.69 0.00 | Jaw, Nose x2, EyeSocket x2, Eye x2, Brow x2, Cheek x2, Mouth, HelmBowl, HelmRim x12, HelmBand x8, HelmCrown, HelmNasal, Aventail x9, Beard x3, Barnacle x3 |
-| RightUpperArm | 0.44 1.15 0.46 | 0.87 3.93 0.00 | 0.87 4.43 0.00 | ShoulderCap, SleeveHem, Pauldron |
-| RightLowerArm | 0.37 1.03 0.39 | 0.87 2.97 0.00 | 0.87 3.42 0.00 | ElbowJoint, BracerBand x3 |
-| RightHand | 0.31 0.41 0.43 | 0.87 2.29 0.00 | 0.87 2.49 0.00 | WristJoint, Finger x4, FingerTips, Thumb |
-| LeftUpperArm | 0.44 1.15 0.46 | -0.87 3.93 0.00 | -0.87 4.43 0.00 | ShoulderCap, SleeveHem, Pauldron |
-| LeftLowerArm | 0.37 1.03 0.39 | -0.87 2.97 0.00 | -0.87 3.42 0.00 | ElbowJoint, BracerBand x3 |
-| LeftHand | 0.31 0.41 0.43 | -0.87 2.29 0.00 | -0.87 2.49 0.00 | WristJoint, Finger x4, FingerTips, Thumb, ShieldBoard x7, ShieldRim x12, ShieldBossPlate, ShieldBoss, ShieldRivet x6, ShieldBrace, ShieldScar |
-| RightUpperLeg | 0.55 1.34 0.58 | 0.36 2.24 0.00 | 0.36 2.86 0.00 | TunicHem x5 |
-| RightLowerLeg | 0.41 1.28 0.44 | 0.36 1.01 0.00 | 0.36 1.60 0.00 | KneeJoint, Calf, LegWrap x3, BootShaft, BootCuff |
-| RightFoot | 0.41 0.37 1.03 | 0.36 0.19 -0.16 | 0.36 0.37 0.00 | AnkleJoint, BootSole, BootToe, BootStrap |
-| LeftUpperLeg | 0.55 1.34 0.58 | -0.36 2.24 0.00 | -0.36 2.86 0.00 | TunicHem x5 |
-| LeftLowerLeg | 0.41 1.28 0.44 | -0.36 1.01 0.00 | -0.36 1.60 0.00 | KneeJoint, Calf, LegWrap x3, BootShaft, BootCuff |
-| LeftFoot | 0.41 0.37 1.03 | -0.36 0.19 -0.16 | -0.36 0.37 0.00 | AnkleJoint, BootSole, BootToe, BootStrap |
-| Handle | 0.14 0.19 2.60 | 0.87 2.27 -0.72 | - | Haft, Carving x7, GripWrap x4, Pommel, AxeSocket, AxePoll, HaftTip, AxeNeck, AxeBit x5, AxeEdge x5, Inlay x2, Rivet x2 |
+| HumanoidRootPart | 2.09 2.09 1.04 | 0.00 3.13 0.00 | - | - |
+| LowerTorso | 1.99 0.67 0.99 | 0.00 2.93 0.00 | 0.00 2.98 0.00 | Belt, Buckle x2 |
+| UpperTorso | 1.99 1.57 0.99 | 0.00 4.02 0.00 | 0.00 3.29 0.00 | ArmourPlate x46, Barnacle x3, Kelp x3 |
+| Head | 1.30 1.30 1.30 | 0.00 5.45 0.00 | 0.00 4.75 0.00 | Helm x2, HelmBand, HelmRidge, HelmKnob, NoseGuard, Rivet x6, Aventail x8, Beard x4 |
+| RightUpperArm | 0.86 1.34 0.90 | 1.44 4.14 0.00 | 1.44 4.49 0.00 | ElbowJoint, Pauldron x3 |
+| RightLowerArm | 0.84 0.98 0.88 | 1.44 3.00 0.00 | 1.44 3.47 0.00 | Bracer, BracerRing x2 |
+| RightHand | 0.82 0.44 0.86 | 1.44 2.30 0.00 | 1.44 2.53 0.00 | - |
+| RightUpperLeg | 0.94 1.15 0.96 | 0.50 2.12 0.00 | 0.50 2.91 0.00 | KneeJoint, TunicHem x5 |
+| RightLowerLeg | 0.92 1.19 0.94 | 0.50 1.00 0.00 | 0.50 1.62 0.00 | BootShaft, BootCuff, LegWrap x3 |
+| RightFoot | 0.94 0.42 1.08 | 0.50 0.21 -0.05 | 0.50 0.38 0.00 | BootSole, BootStrap |
+| LeftUpperArm | 0.86 1.34 0.90 | -1.44 4.14 0.00 | -1.44 4.49 0.00 | ElbowJoint, Pauldron x3 |
+| LeftLowerArm | 0.84 0.98 0.88 | -1.44 3.00 0.00 | -1.44 3.47 0.00 | Bracer, BracerRing x2 |
+| LeftHand | 0.82 0.44 0.86 | -1.44 2.30 0.00 | -1.44 2.53 0.00 | ShieldBoard x7, ShieldRim x12, ShieldBossPlate, ShieldBoss, ShieldRivet x6, ShieldBrace, ShieldScar |
+| LeftUpperLeg | 0.94 1.15 0.96 | -0.50 2.12 0.00 | -0.50 2.91 0.00 | KneeJoint, TunicHem x5 |
+| LeftLowerLeg | 0.92 1.19 0.94 | -0.50 1.00 0.00 | -0.50 1.62 0.00 | BootShaft, BootCuff, LegWrap x3 |
+| LeftFoot | 0.94 0.42 1.08 | -0.50 0.21 -0.05 | -0.50 0.38 0.00 | BootSole, BootStrap |
+| Handle | 0.14 0.19 2.45 | 1.44 2.30 -0.65 | - | Haft, Carving x7, GripWrap x4, Pommel, AxeSocket, AxePoll, HaftTip, AxeNeck, AxeBit x5, AxeEdge x5, Inlay x2, Rivet x2 |
 
-- Attachment `RightHand.Grip` local (0.00 -0.02 -0.02)
-- Attachment `LeftHand.OffGrip` local (0.00 -0.02 -0.02)
-- Attachment `LeftHand.ShieldFace` local (-0.41 -0.02 -0.02)
-- Attachment `Handle.Grip` local (0.00 0.00 0.70)
-- Attachment `Handle.TrailA` local (0.00 -0.61 -1.00)
-- Attachment `Handle.TrailB` local (0.00 0.10 -1.10)
-- Attachment `Handle.OffGrip` local (0.00 0.00 1.20)
+- Attachment `RightHand.Grip` local (0.00 0.00 -0.02)
+- Attachment `LeftHand.OffGrip` local (0.00 0.00 -0.02)
+- Attachment `LeftHand.ShieldFace` local (-0.72 0.00 -0.02)
+- Attachment `Handle.Grip` local (0.00 0.00 0.63)
+- Attachment `Handle.TrailA` local (0.00 -0.61 -0.92)
+- Attachment `Handle.TrailB` local (0.00 0.10 -1.02)
+- Attachment `Handle.OffGrip` local (0.00 0.00 1.12)
 
-## Rigs/Hallvard (263 parts)
+## Rigs/Hallvard (192 parts)
 
 | Limb | size | center | joint at | details welded to it |
 |---|---|---|---|---|
-| HumanoidRootPart | 3.00 3.00 1.50 | 0.00 4.50 0.00 | - | - |
-| LowerTorso | 1.95 1.14 1.35 | 0.00 4.29 0.00 | 0.00 4.28 0.00 | TunicFront, TunicBack, RopeBelt x12, RopeEnd, RopeKnot, ToyBoatCord, ToyBoat x2 |
-| UpperTorso | 2.58 2.19 1.53 | 0.00 5.76 0.03 | 0.00 4.72 0.00 | Belly, Back, Coat x4, Mantle x2, Throat, FurCollar x11, Rime x6, Barnacle x5, Kelp |
-| Head | 0.99 1.26 1.11 | 0.00 7.50 -0.18 | 0.00 6.82 0.00 | Jaw, Nose x2, EyeSocket x2, Eye x2, Brow x4, Cheek x2, Mouth, Moustache x2, Beard x7, Icicle x6, Hair x6, HelmBowl, HelmRim x9, HelmBand x2, HelmNasal, HelmCheekguard, HelmShard x3, Rime, Barnacle x3 |
-| RightUpperArm | 0.84 1.68 0.90 | 1.50 5.73 0.00 | 1.50 6.45 0.00 | ShoulderCap, Sleeve, SleeveHem, Barnacle x3 |
-| RightLowerArm | 0.69 1.50 0.75 | 1.50 4.32 0.00 | 1.50 4.98 0.00 | ElbowJoint, WristRope x5, WristRopeEnd x2 |
-| RightHand | 0.56 0.74 0.78 | 1.50 3.33 0.00 | 1.50 3.63 0.00 | WristJoint, Finger x4, FingerTips, Thumb |
-| LeftUpperArm | 0.84 1.68 0.90 | -1.50 5.73 0.00 | -1.50 6.45 0.00 | ShoulderCap, Sleeve, SleeveHem, Kelp |
-| LeftLowerArm | 0.69 1.50 0.75 | -1.50 4.32 0.00 | -1.50 4.98 0.00 | ElbowJoint, WristRope x5, WristRopeEnd x2 |
-| LeftHand | 0.56 0.74 0.78 | -1.50 3.33 0.00 | -1.50 3.63 0.00 | WristJoint, Finger x4, FingerTips, Thumb |
-| RightUpperLeg | 0.96 1.95 1.05 | 0.63 3.25 0.00 | 0.63 4.17 0.00 | TunicHem x6 |
-| RightLowerLeg | 0.75 1.86 0.83 | 0.63 1.47 0.00 | 0.63 2.33 0.00 | KneeJoint, Calf, LegWrap x3, BootShaft, BootCuff |
-| RightFoot | 0.72 0.54 1.68 | 0.63 0.27 -0.24 | 0.63 0.54 0.00 | AnkleJoint, BootSole, BootToe, BootStrap |
-| LeftUpperLeg | 0.96 1.95 1.05 | -0.63 3.25 0.00 | -0.63 4.17 0.00 | TunicHem x6 |
-| LeftLowerLeg | 0.75 1.86 0.83 | -0.63 1.47 0.00 | -0.63 2.33 0.00 | KneeJoint, Calf, LegWrap x3, BootShaft, BootCuff |
-| LeftFoot | 0.72 0.54 1.68 | -0.63 0.27 -0.24 | -0.63 0.54 0.00 | AnkleJoint, BootSole, BootToe, BootStrap |
-| CloakPanel1 | 2.33 1.83 0.11 | 0.00 5.74 0.92 | 0.00 6.60 0.92 | CloakFold x6 |
-| CloakPanel2 | 2.62 1.67 0.11 | 0.00 4.09 0.99 | 0.00 4.88 0.99 | CloakFold x6 |
-| CloakPanel3 | 2.78 1.43 0.11 | 0.00 2.63 1.07 | 0.00 3.30 1.07 | CloakFold x6 |
-| Handle | 0.27 0.30 7.50 | 1.50 3.30 -1.16 | - | Haft, BladeRoot, Blade, BladeRidge, BladeShoulder x2, BladeTip x2, BladeBand x2, BladeRim x2, Rivet x4, GripRope x11, Collar, Carving x4, Pommel, Tally x4, Barnacle x5, Kelp x2 |
+| HumanoidRootPart | 2.72 2.72 1.36 | 0.00 4.08 0.00 | - | - |
+| LowerTorso | 2.58 0.87 1.29 | 0.00 3.81 0.00 | 0.00 3.88 0.00 | Belt x2, Knot, RopeEnd, ToyBoat x3 |
+| UpperTorso | 2.58 2.04 1.29 | 0.00 5.24 0.00 | 0.00 4.28 0.00 | Vest, VestGap, Toggle x3, Fur x14, Rime x8, Barnacle x3 |
+| Head | 1.69 1.69 1.69 | 0.00 7.10 0.00 | 0.00 6.19 0.00 | Helm x2, HelmBand, NoseGuard, Rivet x6, HelmSplit, Hair x7, Beard x6, Moustache x2, Icicle x5 |
+| RightUpperArm | 1.12 1.74 1.17 | 1.88 5.39 0.00 | 1.88 5.85 0.00 | ElbowJoint, TornSleeve x2, Barnacle x3 |
+| RightLowerArm | 1.09 1.28 1.14 | 1.88 3.90 0.00 | 1.88 4.52 0.00 | WristRope x5 |
+| RightHand | 1.06 0.57 1.12 | 1.88 2.99 0.00 | 1.88 3.29 0.00 | - |
+| RightUpperLeg | 1.22 1.50 1.25 | 0.65 2.76 0.00 | 0.65 3.78 0.00 | KneeJoint, TunicHem x5 |
+| RightLowerLeg | 1.20 1.55 1.22 | 0.65 1.31 0.00 | 0.65 2.11 0.00 | BootShaft, BootCuff, LegWrap x3 |
+| RightFoot | 1.22 0.54 1.40 | 0.65 0.27 -0.07 | 0.65 0.49 0.00 | BootSole, BootStrap |
+| LeftUpperArm | 1.12 1.74 1.17 | -1.88 5.39 0.00 | -1.88 5.85 0.00 | ElbowJoint, TornSleeve x2, Kelp x3 |
+| LeftLowerArm | 1.09 1.28 1.14 | -1.88 3.90 0.00 | -1.88 4.52 0.00 | WristRope x5 |
+| LeftHand | 1.06 0.57 1.12 | -1.88 2.99 0.00 | -1.88 3.29 0.00 | - |
+| LeftUpperLeg | 1.22 1.50 1.25 | -0.65 2.76 0.00 | -0.65 3.78 0.00 | KneeJoint, TunicHem x5 |
+| LeftLowerLeg | 1.20 1.55 1.22 | -0.65 1.31 0.00 | -0.65 2.11 0.00 | BootShaft, BootCuff, LegWrap x3 |
+| LeftFoot | 1.22 0.54 1.40 | -0.65 0.27 -0.07 | -0.65 0.49 0.00 | BootSole, BootStrap |
+| CloakPanel1 | 2.50 1.50 0.14 | 0.00 5.30 0.80 | 0.00 6.01 0.80 | CloakFold x4 |
+| CloakPanel2 | 2.69 1.40 0.14 | 0.00 3.92 0.84 | 0.00 4.58 0.84 | CloakFold x4 |
+| CloakPanel3 | 2.86 1.20 0.14 | 0.00 2.68 0.88 | 0.00 3.25 0.88 | CloakFold x4 |
+| Handle | 0.27 0.30 7.50 | 1.88 2.99 -1.15 | - | Haft, BladeRoot, Blade, BladeRidge, BladeShoulder x2, BladeTip x2, BladeBand x2, BladeRim x2, Rivet x4, GripRope x11, Collar, Carving x4, Pommel, Tally x4, Barnacle x5, Kelp x2 |
 
-- Attachment `RightHand.Grip` local (0.00 -0.03 -0.03)
-- Attachment `LeftHand.OffGrip` local (0.00 -0.03 -0.03)
+- Attachment `RightHand.Grip` local (0.00 0.00 -0.03)
+- Attachment `LeftHand.OffGrip` local (0.00 0.00 -0.03)
 - Attachment `Handle.Grip` local (0.00 0.00 1.12)
 - Attachment `Handle.TrailA` local (0.00 0.00 -6.15)
 - Attachment `Handle.TrailB` local (0.00 0.00 -3.30)

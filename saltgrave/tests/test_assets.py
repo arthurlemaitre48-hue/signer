@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -33,7 +34,8 @@ class Textures(unittest.TestCase):
             for m, size in (("color", 1024), ("normal", 1024), ("roughness", 512)):
                 self.assertEqual(img(f"{s}_{m}").shape[:2], (size, size), (s, m))
         self.assertTrue((TEX / "worn_iron_metalness.png").exists())
-        self.assertLess(sum(p.stat().st_size for p in (ROOT / "assets").rglob("*") if p.is_file()), 25e6)
+        for part, limit in (("textures", 23e6), ("audio", 6e6), ("meshes", 15e6)):
+            self.assertLess(sum(p.stat().st_size for p in (ROOT / "assets" / part).rglob("*") if p.is_file()), limit, part)
 
     def test_tileable(self):
         """The step across the edge is no bigger than the steps between inner rows."""
@@ -70,10 +72,21 @@ class Textures(unittest.TestCase):
 class Audio(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.snd = {k: audio.decode(p) for k, p in assetids.files().items() if not k.startswith("tex/")}
+        cls.snd = {k: audio.decode(p) for k, p in assetids.files().items() if not k.startswith(("tex/", "voice/"))}
 
     def test_complete(self):
         self.assertEqual(set(self.snd), {f"sfx/{k}" for k in audio.SFX} | {f"music/{k}" for k in audio.MUSIC})
+
+    def test_voices(self):
+        scenes = json.loads(subprocess.run(["lune", "run", "tools/scene_lines.luau"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+        want = {f"voice/{sid}_{i}_{j}" for sid, sc in scenes.items() for i, sh in enumerate(sc["shots"], 1) for j, ln in enumerate(sh["lines"], 1) if "{" not in ln["text"]}
+        have = {k: p for k, p in assetids.files().items() if k.startswith("voice/")}
+        self.assertEqual(set(have), want)
+        for k, p in have.items():
+            x = audio.decode(p)
+            self.assertLessEqual(np.abs(x).max(), 0.95, k)
+            self.assertGreater(audio.loudest(x), -30, k)
+            self.assertGreater(len(x) / audio.SR, 1, k)
 
     def test_levels(self):
         for k, x in self.snd.items():

@@ -226,7 +226,7 @@ function PoseSolver.solve(p: Pose, d: Dims, out: { [string]: CFrame }, dirX: num
 		local chest = pelvis * CFrame.new(d.waistAt) * waist
 		local sole = d.ground + d.ankle
 		local lift = math.max(
-			0.46 * k - (turn * (chest * Vector3.new(0, 1.85 * k, 0))).Y,
+			0.8 * k - (turn * (chest * Vector3.new(0, 1.95 * k, 0))).Y, -- the square head is large
 			0.5 * k - (turn * (chest * Vector3.new(0, 1.0 * k, 0.12 * k))).Y,
 			0.45 * k - (turn * pelvis.Position).Y,
 			0.34 * k - (turn * Vector3.new(d.hipR.X, sole + p[30] * k, p[31] * k)).Y,

@@ -29,7 +29,7 @@ SETS = {
     "leather": Set(2.0, 0.86, 0.58),
     "iron": Set(1.7, 0.74, 0.42, 1.0),
     "mail": Set(9.0, 0.85, 0.38, 1.0),
-    "wood": Set(5.0, 0.95, 0.66),
+    "wood": Set(2.2, 0.95, 0.66),
     "bark": Set(9.0, 1.0, 0.85),
     "stone": Set(6.5, 0.96, 0.74),
     "snow": Set(2.4, 0.85, 0.62),
@@ -88,7 +88,7 @@ def height(kind) -> np.ndarray:
         pits = np.maximum(_noise(14, 24, 100, 1.0) - 1.3, 0)
         dents = np.tanh(_cells(15, 9) * 1.4)
         scr = np.maximum(_noise(16, 20, 100, 0.8, ax=1, ay=12) - 1.7, 0)
-        h = 0.5 * dents + 0.12 * _noise(17, 3, 40) - 0.35 * pits - 0.3 * scr
+        h = 0.5 * dents + 0.12 * _noise(17, 3, 40) - 0.14 * pits - 0.3 * scr
     elif kind == "mail":  # rows of linked rings, every other row turned
         h = np.zeros((N, N))
         for lay, (ox, oy, tilt) in enumerate(((0, 0, 1), (0.5, 0.5, -1))):

@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from builder import assetids, lighting, rigs, scripts, terrain, world  # noqa: E402
+from builder import assetids, lighting, meshes, rigs, scripts, terrain, world  # noqa: E402
 from builder.rbxlx import Inst, Writer, is_a  # noqa: E402
 
 
@@ -41,13 +41,17 @@ def place() -> list[Inst]:
     salt.add(Inst("ModuleScript", "AssetIds", Source=assetids.module_source()))
     salt.add(Inst("ModuleScript", "TerrainData", Source=terrain.module_source()))
 
+    salt.add(Inst("Folder", "MeshData", [Inst("ModuleScript", n, Source=src) for n, src in sorted(meshes.module_sources().items())]))
+
     rig_folder, weapon_folder = rigs.build_rigs(), rigs.build_weapons()
+    meshes.tag_rigs(rig_folder, weapon_folder)
     actors = Inst("Folder", "ActorRigs", [clone(r) for r in rig_folder.children if r.name != "Shieldman"])
 
     workspace = Inst("Workspace", SignalBehavior="Deferred")
     for k, v in lighting.workspace_props().items():
         workspace[k] = v
-    workspace.add(world.build())
+    shore = workspace.add(world.build())
+    meshes.tag_world(shore)
 
     services = [
         workspace,

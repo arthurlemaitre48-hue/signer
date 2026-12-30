@@ -35,7 +35,7 @@ MAPS = {"color": "ColorMap", "normal": "NormalMap", "roughness": "RoughnessMap",
 def files() -> dict[str, Path]:
     """Every asset key and its file on disk."""
     out = {f"tex/{p.stem}": p for p in sorted((ASSETS / "textures").glob("*.png"))}
-    for kind in ("sfx", "music"):
+    for kind in ("sfx", "music", "voice"):
         out |= {f"{kind}/{p.stem}": p for p in sorted((ASSETS / "audio" / kind).glob("*.ogg"))}
     return out
 
@@ -45,7 +45,7 @@ def load(path: Path = IDS) -> dict[str, str]:
         return {}
     ids = json.loads(path.read_text() or "{}")
     for k, v in ids.items():
-        if not re.fullmatch(r"(tex|sfx|music)/[a-z0-9_]+", k):
+        if not re.fullmatch(r"(tex|sfx|music)/[a-z0-9_]+|voice/[A-Za-z0-9_]+", k):
             raise ValueError(f"{path.name}: bad key {k!r}")
         if not isinstance(v, str) or not re.fullmatch(r"[1-9]\d*", v):
             raise ValueError(f"{path.name}: {k} needs a numeric id string, got {v!r}")

@@ -484,15 +484,10 @@ def hips(b: Build):
                 return np.minimum(d, np.minimum(bag, flap))
             grip = lambda P: np.minimum(polyline(P, np.array([(0.572, 3.03, -0.125), (0.560, 3.16, -0.155), (0.552, 3.26, -0.18)], F), np.array([0.036, 0.030, 0.042], F)),
                                         ellipsoid(P, (0.551, 3.275, -0.183), (0.040, 0.026, 0.046)))
-            hp = curve([(-0.545, 3.00, -0.02), (-0.640, 2.84, -0.10), (-0.680, 2.66, -0.24), (-0.640, 2.55, -0.40), (-0.575, 2.53, -0.54)], 16)
-            horn = lambda P: polyline(P, hp, np.linspace(0.105, 0.018, 16)) + 0.004 * np.sin(np.linalg.norm(P - hp[0], axis=1) * 70)
-            fit = lambda P: np.minimum(torus((P - hp[0]) @ rot(28, 0, 32), (0, 0, 0), 0.100, 0.014, 1, 1.8), ellipsoid(P, hp[-1], (0.026, 0.026, 0.034)))
             coil = np.concatenate([np.stack([np.cos(t) * (0.20 + 0.004 * k), np.sin(t) * (0.215 + 0.006 * np.sin(k * 2)), np.full(26, 0.030 * k)], 1) for k, t in enumerate([np.linspace(0, TAU, 26) + 0.3 * k for k in range(4)])]).astype(F)
             coil = coil @ rot(4, -24, 6).T + np.array([-0.27, 2.80, 0.395], F)
             out += [sculpt(pouch, lo, hi, 0.0135, 1700, "leather", hide(b.leather * 0.8, 5), ao=plain, ao_reach=0.08),
                     sculpt(grip, (0.46, 2.92, -0.30), (0.68, 3.36, -0.02), 0.009, 500, "wood", hide(rgb(150, 116, 80), 2)),
-                    sculpt(horn, (-0.86, 2.34, -0.64), (-0.36, 3.18, 0.14), 0.0125, 1100, "bone", lambda P, N, ao: blend(paint(rgb(206, 190, 156), len(P)), rgb(82, 62, 46), sstep(-0.18, -0.52, P[:, 2] + 0.05 * noise(P, 8, 2))) * (0.35 + 0.65 * ao)[:, None], ao=plain, ao_reach=0.08),
-                    sculpt(fit, (-0.80, 2.42, -0.62), (-0.36, 3.20, 0.16), 0.0085, 700, "iron", rgb(150, 142, 122), specks=0),
                     sculpt(lambda P: ropes(P, coil, 0.030), (-0.62, 2.50, 0.18), (0.10, 3.10, 0.66), 0.0105, 3600, "wool", cloth(rgb(118, 108, 86), 4, 0.6, 0.1), ao=plain, ao_reach=0.05)]
         out += [sculpt(belt, lo, hi, 0.0145, 1900, "leather", hide(b.leather * 0.72, 9), ao=body, ao_reach=0.07),
                 sculpt(iron, (-0.2, 2.86, -rz - 0.2), (0.32, 3.18, -rz + 0.02), 0.0075, 1000, "iron", rust_col(rgb(150, 148, 146), 3, 0.8), ao=belt, ao_reach=0.05)]

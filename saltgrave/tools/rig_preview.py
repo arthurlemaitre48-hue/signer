@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from builder.rbxlx import CF  # noqa: E402
+from builder.rbxlx import CF, cf  # noqa: E402
 from builder.rigs import build_rigs, build_weapons, parts_of  # noqa: E402
 
 LUNE = os.environ.get("LUNE") or shutil.which("lune") or "lune"
@@ -103,6 +103,14 @@ def rig_data(weapon=None):
             size = tuple(a * b for a, b in zip(p["Size"], mesh["Scale"])) if mesh else p["Size"]
             shape = "Ball" if mesh else {"WedgePart": "Wedge"}.get(p.cls, p.props.get("Shape", "Block"))
             parts.append(dict(b=bone.name, l=l.p + l.r, z=size, s=shape, c="%d,%d,%d" % p["Color"], m=p["Material"]))
+            gui = p.find("Face")
+            for i, f in enumerate(gui.children if gui else ()):  # the drawn face, as thin plates in front of the head
+                (_, x, _, y), (_, w, _, h) = f["Position"], f["Size"]
+                a, (sx, sy, sz) = gui["CanvasSize"][0], p["Size"]
+                c = l * cf((0.5 - x / a) * sx, (0.5 - y / a) * sy, -sz / 2 - 0.004 * (i + 1), 0, 0, f["Rotation"])
+                corner = f.find("Corner")
+                parts.append(dict(b=bone.name, l=c.p + c.r, z=(w / a * sx, h / a * sy, 0.004), s="Ball" if corner and corner["TopLeftRadius"][0] >= 0.35 else "Block",
+                                  c="%d,%d,%d" % f["BackgroundColor3"], m="Fabric"))
         hum = m.find("Humanoid")
         off = handle.find("OffGrip")
         out[m.name] = dict(root=hum["HipHeight"] + m["PrimaryPart"]["Size"][1] / 2, joints=order, parts=parts,
