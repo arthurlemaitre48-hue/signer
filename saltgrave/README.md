@@ -17,6 +17,8 @@ Gamepad and touch also work.
     python3 tools/check.py           # strict type check
     python3 tests/playtest.py        # a bot plays the chapter in a stand-in engine (needs lune)
 
+    lune run tests/engine/stress.luau  # gamepad, menu trips, leak check
+
 `tools/make_assets.py` makes textures and sounds, `tools/make_voices.py` the voices, `python3 -m builder.meshes` the props.
 `tools/upload_assets.py` uploads textures, sounds and voices to your account. See `docs/ASSETS.md`.
 

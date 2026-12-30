@@ -19,7 +19,7 @@ H, T, L = "Head", "UpperTorso", "LowerTorso"
 # -- faces ---------------------------------------------------------------------
 def face(r: Rig, marks):
     """marks: (x, y, w, h, colour[, turn, roundness 0..1]) in canvas pixels, centre based, as the viewer sees it."""
-    gui = Inst("SurfaceGui", "Face", Face="Front", SizingMode="FixedSize", CanvasSize=(PX, PX), LightInfluence=1.0, ZOffset=0.02,
+    gui = Inst("SurfaceGui", "Face", Face="Front", SizingMode="FixedSize", CanvasSize=(PX, PX), LightInfluence=0.7, ZOffset=0.02,
                ClipsDescendants=True, ResetOnSpawn=False, MaxDistance=180)
     for i, m in enumerate(marks):
         x, y, w, h, col = m[:5]

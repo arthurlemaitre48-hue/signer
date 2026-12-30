@@ -111844,7 +111844,7 @@ return "AAIGBAAGBwAHAAYFAwcFBAAKBAMJAwIACAMFBwAACQQGBwIGAAYEBgADAAAGDQUKBgQJBAMH
 <token name="Face">5</token>
 <token name="SizingMode">0</token>
 <Vector2 name="CanvasSize"><X>256.0</X><Y>256.0</Y></Vector2>
-<float name="LightInfluence">1.0</float>
+<float name="LightInfluence">0.7</float>
 <float name="ZOffset">0.02</float>
 <bool name="ClipsDescendants">true</bool>
 <bool name="ResetOnSpawn">false</bool>
@@ -115021,7 +115021,7 @@ return "AAIGBAAGBwAHAAYFAwcFBAAKBAMJAwIACAMFBwAACQQGBwIGAAYEBgADAAAGDQUKBgQJBAMH
 <token name="Face">5</token>
 <token name="SizingMode">0</token>
 <Vector2 name="CanvasSize"><X>256.0</X><Y>256.0</Y></Vector2>
-<float name="LightInfluence">1.0</float>
+<float name="LightInfluence">0.7</float>
 <float name="ZOffset">0.02</float>
 <bool name="ClipsDescendants">true</bool>
 <bool name="ResetOnSpawn">false</bool>
@@ -118362,7 +118362,7 @@ return "AAIGBAAGBwAHAAYFAwcFBAAKBAMJAwIACAMFBwAACQQGBwIGAAYEBgADAAAGDQUKBgQJBAMH
 <token name="Face">5</token>
 <token name="SizingMode">0</token>
 <Vector2 name="CanvasSize"><X>256.0</X><Y>256.0</Y></Vector2>
-<float name="LightInfluence">1.0</float>
+<float name="LightInfluence">0.7</float>
 <float name="ZOffset">0.02</float>
 <bool name="ClipsDescendants">true</bool>
 <bool name="ResetOnSpawn">false</bool>
@@ -127342,7 +127342,7 @@ return WorldMap
 <token name="Face">5</token>
 <token name="SizingMode">0</token>
 <Vector2 name="CanvasSize"><X>256.0</X><Y>256.0</Y></Vector2>
-<float name="LightInfluence">1.0</float>
+<float name="LightInfluence">0.7</float>
 <float name="ZOffset">0.02</float>
 <bool name="ClipsDescendants">true</bool>
 <bool name="ResetOnSpawn">false</bool>
@@ -130519,7 +130519,7 @@ return WorldMap
 <token name="Face">5</token>
 <token name="SizingMode">0</token>
 <Vector2 name="CanvasSize"><X>256.0</X><Y>256.0</Y></Vector2>
-<float name="LightInfluence">1.0</float>
+<float name="LightInfluence">0.7</float>
 <float name="ZOffset">0.02</float>
 <bool name="ClipsDescendants">true</bool>
 <bool name="ResetOnSpawn">false</bool>
@@ -133860,7 +133860,7 @@ return WorldMap
 <token name="Face">5</token>
 <token name="SizingMode">0</token>
 <Vector2 name="CanvasSize"><X>256.0</X><Y>256.0</Y></Vector2>
-<float name="LightInfluence">1.0</float>
+<float name="LightInfluence">0.7</float>
 <float name="ZOffset">0.02</float>
 <bool name="ClipsDescendants">true</bool>
 <bool name="ResetOnSpawn">false</bool>
@@ -138915,7 +138915,7 @@ return WorldMap
 <token name="Face">5</token>
 <token name="SizingMode">0</token>
 <Vector2 name="CanvasSize"><X>256.0</X><Y>256.0</Y></Vector2>
-<float name="LightInfluence">1.0</float>
+<float name="LightInfluence">0.7</float>
 <float name="ZOffset">0.02</float>
 <bool name="ClipsDescendants">true</bool>
 <bool name="ResetOnSpawn">false</bool>
