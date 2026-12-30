@@ -63,8 +63,10 @@ local Config = {
 	Enemies = {
 		Draugr = { title = "Rower", rig = "Draugr", health = 70, power = 16, poise = 20, speed = 9, toll = 28, aggro = 38, leash = 70 },
 		Shieldman = { title = "Shield-Rower", rig = "Shieldman", health = 110, power = 20, poise = 45, speed = 8, toll = 55, aggro = 34, leash = 60 },
+		Guard = { title = "Hall Guard", rig = "Guard", health = 120, power = 21, poise = 40, speed = 10, toll = 60, aggro = 30, leash = 55, yields = true },
+		Canvas = { title = "The One in Canvas", rig = "Canvas", health = 980, power = 31, poise = 130, speed = 9, toll = 1500, aggro = 80, leash = 400 },
 		Hallvard = { title = "Hallvard, First at the Oar", rig = "Hallvard", health = 760, power = 27, poise = 110, speed = 11, toll = 900, aggro = 80, leash = 400 },
-	} :: { [string]: { title: string, rig: string, health: number, power: number, poise: number, speed: number, toll: number, aggro: number, leash: number } },
+	} :: { [string]: { title: string, rig: string, health: number, power: number, poise: number, speed: number, toll: number, aggro: number, leash: number, yields: boolean? } },
 }
 
 return Config

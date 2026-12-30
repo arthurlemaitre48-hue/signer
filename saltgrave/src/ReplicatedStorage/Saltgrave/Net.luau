@@ -12,7 +12,9 @@ local EVENTS = {
 	"LeaveFire", -- ()
 	"ToMenu", -- () save and return to the menu
 	"SaveSetting", -- (key: string, value: number)
+	"TalkDone", -- (talkId: string, choiceId: string?) the talk was read to its end
 	-- server -> client
+	"PlayTalk", -- (talkId: string)
 	"Profile", -- (view: Types.ProfileView)
 	"Phase", -- (phase: "Menu"|"Play"|"Dead"|"Fire", data: {[string]: any})
 	"PlayScene", -- (sceneId: string)

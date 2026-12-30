@@ -28,6 +28,16 @@ local Moves: { [string]: M } = {
 	ShieldBash = move("ShieldBash", 0.5, 0.16, 0.8, 0.7, 34, 0, 6.5, 70, 6, true, true),
 	ShieldChop = move("ShieldChop", 0.75, 0.18, 0.9, 1.3, 22, 0, 8, 90, 3, true, true),
 
+	GuardThrust = move("GuardThrust", 0.6, 0.16, 0.85, 1.0, 16, 0, 10, 36, 3, true, true),
+	GuardCut = move("GuardCut", 0.8, 0.2, 0.95, 1.25, 22, 0, 9, 120, 3, true, true),
+
+	-- An iron beacon basket on a chain: long reach, slow to come back.
+	CanvasSwing = move("CanvasSwing", 0.95, 0.28, 0.75, 1.0, 26, 0, 17, 200, 2, true, true),
+	CanvasBack = move("CanvasBack", 0.6, 0.26, 1.15, 1.1, 26, 0, 17, 200, 2, true, true),
+	CanvasDrag = move("CanvasDrag", 0.9, 0.3, 1.25, 1.35, 34, 0, 11, 70, 16, true, true),
+	CanvasSlam = move("CanvasSlam", 1.3, 0.2, 1.6, 1.8, 50, 0, 18, 40, 4, false, true),
+	CanvasEmbers = move("CanvasEmbers", 1.8, 0.35, 1.8, 1.5, 60, 0, 22, 360, 0, false, false, true),
+
 	BossSweep = move("BossSweep", 0.85, 0.24, 0.7, 1.0, 26, 0, 14, 170, 4, true, true),
 	BossReturn = move("BossReturn", 0.5, 0.22, 1.0, 1.1, 26, 0, 14, 170, 4, true, true),
 	BossSlam = move("BossSlam", 1.2, 0.2, 1.5, 1.8, 50, 0, 15, 50, 7, false, true),

@@ -6,7 +6,7 @@ export type StatName = "Vigor" | "Breath" | "Might" | "Resolve"
 export type Stats = { Vigor: number, Breath: number, Might: number, Resolve: number }
 export type WeaponId = "Axe" | "Oar"
 export type State =
-	"Idle" | "Attack" | "Dodge" | "Block" | "Parry" | "Stagger" | "Broken" | "Drink" | "Rest" | "Dead" | "Scene"
+	"Idle" | "Attack" | "Dodge" | "Block" | "Parry" | "Stagger" | "Broken" | "Drink" | "Rest" | "Dead" | "Scene" | "Yield"
 
 -- The one character, used in every mode.
 export type Character = {
@@ -48,6 +48,8 @@ export type MoveId =
 	"Light1" | "Light2" | "Light3" | "Heavy" | "Dodge" | "Parry" | "Drink"
 	| "DraugrSwipe" | "DraugrLunge" | "DraugrOverhead"
 	| "ShieldBash" | "ShieldChop"
+	| "GuardThrust" | "GuardCut"
+	| "CanvasSwing" | "CanvasBack" | "CanvasDrag" | "CanvasSlam" | "CanvasEmbers"
 	| "BossSweep" | "BossReturn" | "BossSlam" | "BossThrust" | "BossGrief"
 
 export type Move = {
@@ -90,6 +92,16 @@ export type SceneShot = {
 	fov: number?,
 	fade: boolean?, -- open this shot from black
 	lines: { SceneLine },
+}
+
+-- A talk with one person. The client shows it; the server only trusts the choice id.
+export type TalkChoice = { id: string, text: string, note: string }
+export type Talk = {
+	id: string,
+	speaker: string,
+	lines: { SceneLine },
+	choices: { TalkChoice }, -- empty when there is nothing to decide
+	after: { [string]: { SceneLine } }, -- choice id -> what is said then
 }
 
 export type Scene = { id: string, title: string?, subtitle: string?, shots: { SceneShot }, skippable: boolean }
