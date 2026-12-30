@@ -52,6 +52,9 @@ RightHand has Attachment `Grip` (arm hanging, weapon points forward along -Z). W
 Motor6D `WeaponGrip` in RightHand. Draugr, Shieldman and Hallvard have their weapon built in, same names; the
 Shieldman has a `Shield` on the LeftHand.
 
+Added later: joints `Cloak1..3` with parts `CloakPanel1..3` (Ylva, Hallvard), attachments `OffGrip` and `ShieldFace`,
+and every weapon in a rig is a child Model named `Weapon`. Marker `Actor_YlvaEnd`. Event `Ready` (client to server).
+
 ## Attributes on every combatant Model (tag `Combatant`)
 Server writes, client reads.
 `Team` "Living"|"Dead" · `Rig` · `Title` · `HP` `MaxHP` `Stamina` `MaxStamina` `Poise` `MaxPoise` numbers ·

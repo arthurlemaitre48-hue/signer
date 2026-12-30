@@ -54,6 +54,7 @@ local function place(cue: Scenes.ActorCue): Model?
 	local lift = root.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 0)
 	model:PivotTo(marker.CFrame * CFrame.new(0, lift, 0) * root.CFrame:ToObjectSpace(model:GetPivot()))
 	model:SetAttribute("ActorPose", cue.pose)
+	model:SetAttribute("OarSide", marker:GetAttribute("OarSide"))
 	model.Parent = Workspace
 	CollectionService:AddTag(model, "Actor")
 	return model

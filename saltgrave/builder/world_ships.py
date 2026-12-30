@@ -110,7 +110,7 @@ def oar(k: Kit, a, b, broken=False, wood=GREYWOOD):
 
 
 def ship(k: Kit, hull: Hull, strakes=6, segs=9, wood=OLDWOOD, prow="dragon", stern="spiral", tall=5.0, damage=0.0, gone=None, ribs=8, benches=0,
-         deck=0.0, oars=False, shields=0, mast=0.0, snow=0.0, sail=None, solid=True, head_scale=1.0, carve=True):
+         deck=0.0, oars=False, shields=0, mast=0.0, snow=0.0, sail=None, solid=True, head_scale=1.0, carve=True, manned=()):
     """damage: chance a plank is missing (more near the rail). gone: (t0, t1) torn away hull."""
     H = hull
     ts = [-1 + 2 * i / segs for i in range(segs + 1)]
@@ -165,6 +165,8 @@ def ship(k: Kit, hull: Hull, strakes=6, segs=9, wood=OLDWOOD, prow="dragon", ste
             k.part("Bench", (w * 2, 0.2, 0.95), cf(0, y, t * H.L / 2), mix(wood, PALEWOOD, 0.2))
         if oars:
             for side in (-1, 1):
+                if (i, side) in manned:  # a rower sits here and brings the oar in their hands
+                    continue
                 z = t * H.L / 2 - 1.2
                 rail = H.point(z / (H.L / 2), 1, side)
                 oar(k, (side * 0.7, deck + 2.6, z + 0.3), (rail[0] * 2.0 + side * 6.0, -1.0 + deck * 0.35, z - 2.4 + k.r(-0.4, 0.4)))

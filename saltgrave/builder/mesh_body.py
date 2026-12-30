@@ -146,15 +146,18 @@ def upper_arm(b: Build):
     def flesh(P):
         s = Carve(P)
         s.d = capsule(P, (x, 4.26, 0), (x, 3.30, 0), r * 0.92, r * 0.70)
-        s.blob((x + 0.03, 4.18, 0.0), (r * 1.18, 0.27, r * 1.20), 0.12)
+        if b.name != "hallvard":
+            s.blob((x + 0.03, 4.18, 0.0), (r * 1.18, 0.27, r * 1.20), 0.12)
         s.blob((x - 0.01, 3.80, -r * 0.42), (r * 0.62, 0.30, r * 0.66), 0.10)
         s.blob((x + 0.01, 3.78, r * 0.42), (r * 0.62, 0.33, r * 0.62), 0.10)
         s.blob((x, 3.33, 0.03), (r * 0.72, 0.13, r * 0.78), 0.08)
         return s.d + 0.004 * noise(P, 9, b.seed)
 
     def sleeve(P, long=True):
-        s = capsule(P, (x, 4.28, 0), (x, 3.34, 0.0), r * 1.10, r * 1.02)
-        s = smin(s, ellipsoid(P, (x + 0.01, 4.16, 0), (r * 1.18, 0.30, r * 1.20)), 0.10)
+        cape = b.name in ("ylva", "hallvard")  # stays under the shoulder cape
+        s = capsule(P, (x, 4.10 if cape else 4.28, 0), (x, 3.34, 0.0), r * (0.98 if cape else 1.10), r * 1.02)
+        if not cape:
+            s = smin(s, ellipsoid(P, (x + 0.01, 4.16, 0), (r * 1.18, 0.30, r * 1.20)), 0.10)
         y = P[:, 1]
         bunch = 0.016 * np.sin(y * 34 + 3.0 * noise(P, 3.0, b.seed)) * sstep(3.75, 3.40, y)  # cloth gathers at the elbow
         return s + drape(P, b.seed + 3, 0.018) + bunch
@@ -166,7 +169,7 @@ def upper_arm(b: Build):
 
         def torn(P):
             jag = 0.10 * noise(P * [1, 0.2, 1], 7, 3) + 0.05 * noise(P, 17, 5)
-            d = np.minimum(flesh(P) - 0.035, sleeve(P)) - 0.01
+            d = (sleeve(P) if b.name == "hallvard" else np.minimum(flesh(P) - 0.035, sleeve(P))) - 0.01
             return smax(shell(d, 0.045), -(P[:, 1] - cut - jag), 0.01)
         out.append(sculpt(torn, (x - 0.52, 3.5, -0.54), (x + 0.54, 4.75, 0.54), 0.018, 2600, "wool", cloth(b.wool, b.seed, wet=0.6), ao=flesh, ao_reach=0.12))
         return out
@@ -863,7 +866,7 @@ def cloak(b: Build, i, top, widths, lengths, z, torn=False):
         u = x / half
         amp = 0.030 + 0.075 * t
         w = amp * np.sin(u * 8.6 + 1.1 * noise(np.stack([x * 0, y * 0.7, y * 0], 1).astype(F), 1.0, b.seed)) + 0.45 * amp * np.sin(u * 17 + 1.7 + 0.8 * np.sin(y * 1.6))
-        sheet = z + 0.10 + (0.22 if b.name == "ylva" else 0.16) * sstep(0.0, 0.45, t) - 0.20 * u**2 + np.maximum(w, -0.45 * amp) + 0.012 * noise(P, 4, 4)
+        sheet = z + (0.10 if b.name == "ylva" else 0.10 + 0.16 * sstep(0.0, 0.09, t)) + (0.22 if b.name == "ylva" else 0.16) * sstep(0.0, 0.45, t) - 0.20 * u**2 + np.maximum(w, -0.45 * amp) + 0.012 * noise(P, 4, 4)
         d = (np.abs(P[:, 2] - sheet) - 0.026) * 0.62
         hem = np.abs(x) - half + 0.02 * np.sin(y * 7)
         d = smax(d, hem, 0.02)

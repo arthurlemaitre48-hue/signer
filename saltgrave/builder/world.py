@@ -157,16 +157,18 @@ class World:
     def rowers(self):
         """The dead come in from the sea."""
         at = look_at((-158, -1.2, -98), (-186, -1.2, -62))
+        seats = ((1, -1), (1, 1), (2, -1), (3, 1))
         k = self.kit("Rowers_Ship", at * cf(rx=0.6, rz=-1.5))
         ship(k, Hull(42, 4.5, 3.9, 1.5, 2.7), strakes=5, segs=9, wood=mix(OLDWOOD, TAR, 0.35), prow="dragon", stern="spiral", tall=6.0, ribs=6, benches=6, deck=1.1,
-             oars=True, shields=7, damage=0.07, snow=0.4, solid=False)
+             oars=True, manned=seats, shields=7, damage=0.07, snow=0.4, solid=False)
         k.hull((6.4, 0.3, 27), cf(0, 1.03, 0))
         for i in range(10):
             k.part("Weed", (0.12, k.r(1.2, 3.0), k.r(0.3, 0.8)), cf(k.rng.choice((-1, 1)) * 4.4, 2.2, k.r(-12, 12), 0, 0, k.r(-6, 6)), (44, 54, 42), "Fabric")
-        for i, (b, side) in enumerate(((1, -1), (1, 1), (2, -1), (3, 1))):
+        for i, (b, side) in enumerate(seats):
             t = -0.5 + 1.05 * b / 5
             c = at * cf(side * 1.7, 1.18, t * 21 - 0.1)
-            self.marker(f"Actor_Dead{i + 1}", c * cf(ry=180))  # rowers face the stern
+            # Rowers face the stern, so the ship's +X side is on their left.
+            self.marker(f"Actor_Dead{i + 1}", c * cf(ry=180)).attrs["OarSide"] = "Left" if side > 0 else "Right"
         far = self.kit("Rowers_Far", look_at((-92, -1.4, -150), (-150, -1.4, -96)))
         ship(far, Hull(38, 4.2, 3.6, 1.4, 2.5), strakes=3, segs=5, wood=TAR, prow="dragon", stern=None, carve=False, tall=5.5, ribs=0, benches=2, deck=0.0, oars=True, solid=False)
 
