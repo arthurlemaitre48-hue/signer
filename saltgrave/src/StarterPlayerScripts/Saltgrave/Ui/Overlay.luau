@@ -15,7 +15,7 @@ export type Overlay = {
 	letterbox: (on: boolean) -> (),
 	barred: () -> boolean,
 	card: (title: string, subtitle: string) -> (),
-	banner: (kind: BannerKind, words: string, seconds: number) -> (),
+	banner: (kind: BannerKind, words: string, seconds: number, under: string?) -> (),
 	skip: (progress: number?) -> (),
 	layout: (view: Theme.View) -> (),
 }
@@ -38,6 +38,7 @@ function Overlay.new(under: Instance, over: Instance): Overlay
 	Theme.gradient(bandDark, nil, Theme.alphas({ { 0, 1 }, { 0.24, 0.16 }, { 0.5, 0.06 }, { 0.76, 0.16 }, { 1, 1 } }), 90)
 	local bandWarm = Theme.frame(band, { name = "Warm", size = UDim2.new(0.8, 0, 0.5, 0), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), color = C.Ember, z = 1 })
 	Theme.gradient(bandWarm, nil, Theme.alphas({ { 0, 1 }, { 0.5, 0.86 }, { 1, 1 } }), 0)
+	local bandSub = Theme.text(band, { name = "Below", x = Enum.TextXAlignment.Center, color = C.BoneDim, face = Theme.Face.BodyItalic, size = UDim2.new(1, 0, 0, 40), anchor = Vector2.new(0.5, 0), z = 3 })
 	local bandToken = 0
 	local bandLine: Runes.Line? = nil
 
@@ -126,7 +127,7 @@ function Overlay.new(under: Instance, over: Instance): Overlay
 				end
 			end)
 		end,
-		banner = function(kind: BannerKind, words: string, seconds: number)
+		banner = function(kind: BannerKind, words: string, seconds: number, below: string?)
 			bandToken += 1
 			local token = bandToken
 			if bandLine then
@@ -144,6 +145,9 @@ function Overlay.new(under: Instance, over: Instance): Overlay
 			line.root.AnchorPoint = Vector2.new(0.5, 0.5)
 			line.root.Position = UDim2.fromScale(0.5, 0.5)
 			bandLine = line
+			bandSub.Text = below or ""
+			bandSub.TextSize = if compact then 24 else 28
+			bandSub.Position = UDim2.new(0.5, 0, 0.5, size / 2 + (if compact then 12 else 22))
 			Runes.spread(line, 0.16, seconds + 1)
 			Theme.show(band, true, 0.9)
 			task.delay(seconds, function()

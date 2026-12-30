@@ -56,7 +56,7 @@ export type Dims = {
 	shin: number,
 	ankle: number, -- ankle joint above the sole
 	heel: number, -- heel behind the ankle
-	ball: number, -- ball of the foot ahead of the ankle
+	toe: number, -- toe tip ahead of the ankle
 	shoulderR: Vector3, -- from the Waist joint
 	shoulderL: Vector3,
 	upperArm: number,
@@ -82,7 +82,7 @@ function PoseSolver.dims(j: Offsets, rootHeight: number, footSize: Vector3, grip
 		shin = math.abs(j.RightKnee.c1.Y - j.RightAnkle.c0.Y),
 		ankle = j.RightAnkle.c1.Y + footSize.Y / 2,
 		heel = footSize.Z / 2 - j.RightAnkle.c1.Z,
-		ball = (footSize.Z / 2 + j.RightAnkle.c1.Z) * 0.62,
+		toe = footSize.Z / 2 + j.RightAnkle.c1.Z,
 		shoulderR = j.RightShoulder.c0 - j.Waist.c1,
 		shoulderL = j.LeftShoulder.c0 - j.Waist.c1,
 		upperArm = math.abs(j.RightShoulder.c1.Y - j.RightElbow.c0.Y),
@@ -127,8 +127,8 @@ end
 local function leg(p: Pose, i: number, d: Dims, pelvis: CFrame, hip: Vector3): (CFrame, CFrame, CFrame)
 	local pitch, yaw = p[i + 3], p[i + 4]
 	local foot = CFrame.Angles(0, rad(yaw), 0) * CFrame.Angles(rad(pitch), 0, 0)
-	-- The sole stays on the ground: the foot rolls over its ball or its heel, not over the ankle.
-	local pivot = Vector3.new(0, -d.ankle, if pitch < 0 then -d.ball else d.heel)
+	-- The sole stays on the ground: the foot rolls over ball, toes or heel, not over the ankle.
+	local pivot = Vector3.new(0, -d.ankle, if pitch < 0 then -d.toe * math.min(0.98, 0.62 - pitch * 0.012) else d.heel)
 	local rest = d.rootAt + hip
 	local ankle = Vector3.new(rest.X + p[i] * d.k, d.ground + d.ankle + p[i + 1] * d.k, p[i + 2] * d.k)
 	ankle += CFrame.Angles(0, rad(yaw), 0) * pivot - foot * pivot
@@ -218,10 +218,22 @@ function PoseSolver.solve(p: Pose, d: Dims, out: { [string]: CFrame }, dirX: num
 		if math.abs(face) > 1.92 then
 			face -= math.sign(face) * math.pi -- backwards: keep facing the danger
 		end
-		local pivot = CFrame.new(0, d.ground + 1.12 * d.k, 0)
+		local k = d.k
+		local pivot = CFrame.new(0, d.ground + 1.12 * k, 0)
 		local roll = CFrame.fromAxisAngle(Vector3.new(dz, 0, -dx), rad(tumble)) * CFrame.Angles(0, face * spin, 0)
+		local turn = pivot * roll * pivot:Inverse()
+		-- Whatever part is lowest rests on the ground, so the roll stays in touch with it.
+		local chest = pelvis * CFrame.new(d.waistAt) * waist
+		local sole = d.ground + d.ankle
+		local lift = math.max(
+			0.46 * k - (turn * (chest * Vector3.new(0, 1.85 * k, 0))).Y,
+			0.5 * k - (turn * (chest * Vector3.new(0, 1.0 * k, 0.12 * k))).Y,
+			0.45 * k - (turn * pelvis.Position).Y,
+			0.34 * k - (turn * Vector3.new(d.hipR.X, sole + p[30] * k, p[31] * k)).Y,
+			0.34 * k - (turn * Vector3.new(d.hipL.X, sole + p[36] * k, p[37] * k)).Y
+		) + d.ground
 		local at = CFrame.new(d.rootAt)
-		root = at:Inverse() * pivot * roll * pivot:Inverse() * at * root
+		root = at:Inverse() * CFrame.new(0, lift, 0) * turn * at * root
 	end
 
 	out.Root, out.Waist, out.Neck = root, waist, neck

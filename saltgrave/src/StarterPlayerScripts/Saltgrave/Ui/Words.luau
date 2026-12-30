@@ -37,58 +37,15 @@ end
 
 type StatWords = { rune: string, says: string }
 Words.Stats = {
-	Vigor = { rune = "u", says = "How much the body can lose. Hers has carried the drowned uphill." },
+	Vigor = { rune = "u", says = "How much the body can lose. It has carried the drowned uphill." },
 	Breath = { rune = "a", says = "How long before the arms fail. Rowers count it in strokes." },
 	Might = { rune = "t", says = "How hard the blow lands. It never made anyone lighter." },
 	Resolve = { rune = "z", says = "How firmly you stand, and how much a block will hold." },
 } :: { [Types.StatName]: StatWords }
 
 Words.Weapons = {
-	Axe = "Given by a jarl, with thanks. She kept it for firewood, and for nothing else.",
-	Oar = "Longer and slower. It brought a whole crew home, eleven years late.",
+	Axe = "Nine winters in a jarl's hall. After that, firewood.",
+	Oar = "Longer and slower. It brought a whole crew home, one winter late.",
 } :: { [string]: string }
-
--- Toast keys sent by the server. "%s" is the value.
-Words.Toasts = {
-	FireLit = "%s burns again",
-	Rested = "Warm, for a while",
-	Toll = "%s toll",
-	TollRecovered = "You took back %s toll",
-	TollLost = "The sea kept %s toll",
-	TollDropped = "%s toll lies where you fell",
-	LevelUp = "Level %s",
-	StatRaised = "%s grows",
-	WeaponGained = "You carry %s now",
-	WeaponUpgraded = "%s holds a better edge",
-	Saved = "Kept",
-	SaveFailed = "The sea kept no record this time",
-	NoSaving = "Nothing is being saved here",
-	NotEnoughToll = "Not enough toll",
-	DrinksEmpty = "The horn is empty",
-	NewCharacter = "%s takes up the oar",
-} :: { [string]: string }
-
-function Words.toast(key: string, value: string?): string
-	local form = Words.Toasts[key]
-	local v = value or ""
-	if v == "Oar" then
-		v = "Hallvard's Oar"
-	elseif v == "Axe" then
-		v = "the Bearded Axe"
-	elseif FIRES[v] then
-		v = Words.fire(v)
-	end
-	if form then
-		local cleaned = string.gsub(v, "%%", "%%%%")
-		local said = string.gsub(form, "%%s", cleaned)
-		return (string.gsub(said, "^%s+", ""))
-	end
-	-- An unknown key is most likely a sentence already.
-	if string.find(key, " ") then
-		return if v ~= "" then key .. " " .. v else key
-	end
-	local spaced = string.gsub(key, "(%l)(%u)", "%1 %2")
-	return if v ~= "" then spaced .. ": " .. v else spaced
-end
 
 return Words

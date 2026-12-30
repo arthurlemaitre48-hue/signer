@@ -140,6 +140,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--turn", nargs="*")
+    ap.add_argument("--dump", action="store_true", help="write the rig numbers as JSON, for tests/test_clips.luau")
     ap.add_argument("--clips", nargs="*")
     ap.add_argument("--at", default="0,.5,1,1.5,2,2.5,3")
     ap.add_argument("--view", default="side", help="comma list of front side back three left or a number (yaw)")
@@ -150,6 +151,13 @@ def main():
     ap.add_argument("--ty", type=float, default=2.7)
     a = ap.parse_args()
     rigs = rig_data(a.weapon)
+    if a.dump:
+        rigs["YlvaOar"] = rig_data("Oar")["Ylva"]
+        for r in rigs.values():
+            del r["parts"]
+        Path(a.out).parent.mkdir(exist_ok=True)
+        Path(a.out).write_text(json.dumps(rigs))
+        return
     cell = tuple(int(v) for v in a.cell.split("x"))
     # yaw 0 looks at the face; side = seen from the figure's right (+X), it faces left... from -X it faces right
     yaws = {"front": 0, "three": 35, "side": 90, "back": 180, "left": -90, "right": 90}

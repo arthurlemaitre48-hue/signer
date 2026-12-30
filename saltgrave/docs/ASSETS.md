@@ -7,8 +7,8 @@ The game runs without it. It then uses built-in Roblox content.
 - `assets/textures`: 8 material sets. They tile without a seam.
   Color and normal are 1024 px. Roughness and metalness are 512 px.
   Normals are OpenGL style (+Y up). Only `worn_iron` has a metalness map. No map means "not metal".
-- `assets/audio/sfx`: 25 effects. `assets/audio/music`: 3 pieces. Mono Ogg, 44.1 kHz.
-  These loop: `fire_loop`, `wind_loop`, `sea_loop`, `menu_theme`, `boss_theme`.
+- `assets/audio/sfx`: 26 effects. `assets/audio/music`: 3 pieces. Mono Ogg, 44.1 kHz.
+  These loop: `fire_loop`, `wind_loop`, `wind_high_loop`, `sea_loop`, `menu_theme`, `boss_theme`.
 - `assets/ids.json`: the Roblox id of each uploaded file. Empty until you upload.
 
 ## Upload
@@ -30,7 +30,7 @@ Does a group own the game? Use `ROBLOX_GROUP_ID` and not `ROBLOX_USER_ID`.
 The owner of the assets must be the owner of the game, or sounds may stay silent.
 
 Good to know:
-- Roblox allows 10 audio uploads a month. With a verified ID it is 100. There are 28 sounds.
+- Roblox allows 10 audio uploads a month. With a verified ID it is 100. There are 29 sounds.
   The most needed sounds go first. Use `--only tex/` or `--limit 10` to do a part.
 - The script never pays. If Roblox wants Robux, the upload fails. `--price` changes that.
 - Stop and start as you like. Finished files are not sent twice.

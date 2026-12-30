@@ -62,7 +62,7 @@ To lay a mesh over a limb: hide the limb and the details whose `Limb` matches, t
 - Attachment `RightHand.Grip` local (0.00 -0.02 -0.02)
 - Attachment `LeftHand.OffGrip` local (0.00 -0.02 -0.02)
 - Attachment `Handle.Grip` local (0.00 0.00 0.55)
-- Attachment `Handle.TrailA` local (0.00 -0.78 -0.80)
+- Attachment `Handle.TrailA` local (0.00 -0.61 -0.80)
 - Attachment `Handle.TrailB` local (0.00 0.10 -0.90)
 - Attachment `Handle.OffGrip` local (0.00 0.00 1.05)
 
@@ -92,7 +92,7 @@ To lay a mesh over a limb: hide the limb and the details whose `Limb` matches, t
 - Attachment `LeftHand.OffGrip` local (0.00 -0.02 -0.02)
 - Attachment `LeftHand.ShieldFace` local (-0.41 -0.02 -0.02)
 - Attachment `Handle.Grip` local (0.00 0.00 0.70)
-- Attachment `Handle.TrailA` local (0.00 -0.78 -1.00)
+- Attachment `Handle.TrailA` local (0.00 -0.61 -1.00)
 - Attachment `Handle.TrailB` local (0.00 0.10 -1.10)
 - Attachment `Handle.OffGrip` local (0.00 0.00 1.20)
 
@@ -135,7 +135,7 @@ To lay a mesh over a limb: hide the limb and the details whose `Limb` matches, t
 | Handle | 0.14 0.19 2.75 | 0.00 0.00 -0.66 | - | Haft, Carving x7, GripWrap x4, Pommel, AxeSocket, AxePoll, HaftTip, AxeNeck, AxeBit x5, AxeEdge x5, Inlay x2, Rivet x2 |
 
 - Attachment `Handle.Grip` local (0.00 0.00 0.66)
-- Attachment `Handle.TrailA` local (0.00 -0.78 -1.08)
+- Attachment `Handle.TrailA` local (0.00 -0.61 -1.08)
 - Attachment `Handle.TrailB` local (0.00 0.10 -1.18)
 - Attachment `Handle.OffGrip` local (0.00 0.00 1.16)
 

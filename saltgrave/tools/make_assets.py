@@ -1,6 +1,6 @@
 """Regenerate every texture and sound. Same code in, same files out.
 
-    python3 tools/make_assets.py               everything (about 2 minutes)
+    python3 tools/make_assets.py               everything (about 3 minutes)
     python3 tools/make_assets.py basalt parry  only these
 """
 import sys

@@ -17,14 +17,20 @@ def clone(inst: Inst) -> Inst:
     return copy.deepcopy(inst)
 
 
-def apply_variants(root: Inst) -> int:
+# Knotwork belongs on things somebody carved, not on every log.
+CARVED = ("carv", "prow", "post", "totem", "bargeboard", "pillar", "door", "haft")
+
+
+def apply_variants(root: Inst, path: str = "") -> int:
     n = 0
-    for i in root.walk():
-        if is_a(i.cls, "BasePart") and "Material" in i.props:
-            v = assetids.variant_for(i.props["Material"])
-            if v:
-                i["MaterialVariant"] = v
-                n += 1
+    path = f"{path}/{root.name}".lower()
+    if is_a(root.cls, "BasePart") and "Material" in root.props:
+        v = assetids.variant_for(root["Material"])
+        if v and (root["Material"] != "Wood" or any(w in path for w in CARVED)):
+            root["MaterialVariant"] = v
+            n += 1
+    for c in root.children:
+        n += apply_variants(c, path)
     return n
 
 
@@ -47,7 +53,7 @@ def place() -> list[Inst]:
         workspace,
         Inst("Players", CharacterAutoLoads=False),
         *lighting.services(),
-        Inst("MaterialService", children=assetids.material_variants()),
+        Inst("MaterialService", children=assetids.material_variants(), **{k: v for k, v in assetids.service_overrides().items() if k != "WoodName"}),
         Inst("ReplicatedStorage", children=[*shared, actors]),
         Inst("ServerScriptService", children=scripts.load(ROOT / "src/ServerScriptService")),
         Inst("ServerStorage", children=[rig_folder, weapon_folder]),

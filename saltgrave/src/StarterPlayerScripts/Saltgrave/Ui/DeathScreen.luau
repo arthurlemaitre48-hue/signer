@@ -92,7 +92,7 @@ function DeathScreen.new(parent: Instance, over: Overlay.Overlay): DeathScreen
 			local latin = Runes.line(names, d.name, { height = h * 0.3, thickness = 3, gap = 0.7, color = C.BoneDim })
 			latin.root.AnchorPoint = Vector2.new(0.5, 1)
 			latin.root.Position = UDim2.new(0.5, 0, 0.52, if small then -22 else -38)
-			cause.Text = (if d.level > 0 then "Level " .. d.level .. ".  " else "") .. d.cause
+			cause.Text = (if d.level > 0 then "Level " .. d.level .. ".  " else "") .. (if d.cause ~= "" then "Taken by " .. d.cause .. "." else "")
 			leave.setEnabled(false)
 			task.delay(3.9, function()
 				if token ~= turn then

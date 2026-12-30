@@ -29,6 +29,7 @@ ALIASES = {
     ("BasePart", "Size"): "size",
     ("BasePart", "Color"): "Color3uint8",
     ("Part", "Shape"): "shape",
+    ("BasePart", "MaterialVariant"): "MaterialVariantSerialized",
     ("Humanoid", "Health"): "Health_XML",
     ("Fire", "Heat"): "heat_xml",
     ("Fire", "Size"): "size_xml",
@@ -42,6 +43,7 @@ FORCED = {
     ("BasePart", "Size"): ("DataType", "Vector3"),
     ("BasePart", "Color"): ("DataType", "Color3uint8"),
     ("Part", "Shape"): ("Enum", "PartType"),
+    ("BasePart", "MaterialVariant"): ("Primitive", "string"),
     ("Humanoid", "Health"): ("Primitive", "float"),
     ("Fire", "Heat"): ("Primitive", "float"),
     ("Fire", "Size"): ("Primitive", "float"),
@@ -228,9 +230,9 @@ class Writer:
         if typ == "BinaryString":
             return f"<BinaryString {n}>{_b64(v)}</BinaryString>"
         if typ in ("Content", "ContentId"):
-            tag = "Content" if typ == "Content" else "Content"
-            inner = f"<url>{escape(v)}</url>" if v else "<null></null>"
-            return f"<{tag} {n}>{inner}</{tag}>"
+            link = "uri" if typ == "Content" else "url"
+            inner = f"<{link}>{escape(v)}</{link}>" if v else "<null></null>"
+            return f"<Content {n}>{inner}</Content>"
         if typ == "Vector3":
             return f"<Vector3 {n}>{xyz('XYZ', v)}</Vector3>"
         if typ == "Vector2":

@@ -111,23 +111,31 @@ class Kit:
         """Four-sided-ish point, pointing down in its own frame (icicle, tooth, claw)."""
         return self.part(name, size, at * cf(rx=180), color, material, "Corner", **kw)
 
-    def rock(self, at, size, color=STONE, material="Rock", snow=True, solid=True, bits=2):
-        """Broken stone: a tilted core with facets, and snow on the lee."""
+    def drift(self, at, r, n=3):
+        """Soft humps of snow: spheres sunk so deep that only a low cap shows."""
+        for i in range(n):
+            q = r * self.r(0.8, 1.2) * (1 if i == 0 else 0.7)
+            self.part("Snow", (q * 2.6,) * 3, at * cf(self.r(-0.7, 0.7) * r * min(i, 1), -q * 1.3 + q * self.r(0.22, 0.4), self.r(-0.7, 0.7) * r * min(i, 1)), SNOW, "Snow", "Ball", shadow=False, vary=4)
+
+    def rock(self, at, size, color=STONE, material="Rock", snow=True, solid=True, bits=4):
+        """A broken heap: sunk pieces of unlike size, leaning on each other."""
         w, h, d = size
         if w > 1.6:
             self = self.sub("Rock", at * cf(ry=self.r(0, 360)), size, h * 0.28)
-            c = CF()
-        else:
-            c = at * cf(ry=self.r(0, 360))
-        # slabs crossed at odd angles make a many-faced boulder; one more, raised, is its snow
-        for i in range(bits + 1):
-            f = 1.0 if i == 0 else self.r(0.78, 0.95)
-            tilt = (self.r(-12, 12), i * 47 + self.r(-12, 12), self.r(-12, 12)) if i == 0 else (self.r(18, 40) * self.rng.choice((-1, 1)), i * 47, self.r(14, 36) * self.rng.choice((-1, 1)))
-            self.part("Rock", (w * 0.8 * f, h * f, d * 0.8 * f), c * cf(self.r(-0.06, 0.06) * w, h * 0.22, self.r(-0.06, 0.06) * d, *tilt), color, material, solid=solid and i == 0, shadow=w > 1.6, vary=14)
+            at = CF()
+        for i in range(bits):
+            f = 0.62 if i == 0 else self.r(0.2, 0.46)
+            a, far = i * 2.4 + self.r(-0.5, 0.5), 0 if i == 0 else self.r(0.3, 0.5)
+            s = (w * f * self.r(0.85, 1.2), h * f * self.r(0.9, 1.4), d * f * self.r(0.7, 1.1))
+            c = at * cf(math.cos(a) * far * w, s[1] * self.r(0.0, 0.18), math.sin(a) * far * d, self.r(-34, 34), self.r(0, 180), self.r(-34, 34))
+            self.part("Rock", s, c, color, material, solid=solid and i == 0, shadow=w > 1.6, vary=12)
+            if i < 1:  # a second slab through the first breaks its flat faces
+                self.part("Rock", (s[0] * 0.8, s[1] * 0.85, s[2] * 0.9), c * cf(0, 0, 0, self.r(25, 45), self.r(20, 60), self.r(20, 40)), color, material, shadow=w > 1.6, vary=12)
         if snow and w > 1.6:
-            self.part("Snow", (w * 0.6, h * 0.62, d * 0.58), c * cf(0, h * 0.5, 0, self.r(4, 13), 62 + self.r(-15, 15), self.r(-13, -4)), SNOW, "Snow", shadow=False, vary=4)
+            self.drift(at * cf(0, h * 0.34, 0), w * 0.24, 1)
+            self.drift(at * cf(self.r(-0.4, 0.4) * w, 0.1, -d * 0.45), w * 0.34, 1)
 
-    def contact(self, at, r, dark=(24, 24, 28), rings=2, strength=0.15):
+    def contact(self, at, r, dark=(24, 24, 28), rings=1, strength=0.16):
         """Fake ambient occlusion: stacked faint dark discs, soft at the rim."""
         for i in range(rings):
             self.part("Contact", (0.06, r * 2 * (1 - i * 0.3), r * 2 * (1 - i * 0.3)), at * cf(0, 0.08 + i * 0.035, 0, rz=90), dark,

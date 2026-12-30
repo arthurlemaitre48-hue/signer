@@ -116,22 +116,27 @@ def ship(k: Kit, hull: Hull, strakes=6, segs=9, wood=OLDWOOD, prow="dragon", ste
     ts = [-1 + 2 * i / segs for i in range(segs + 1)]
     ts = [math.copysign(abs(t) ** 0.88, t) for t in ts]
     torn = lambda t, s: gone is not None and gone[0] < t < gone[1] and s > 0.18 + 0.25 * math.sin(t * 23)
+    # Hulls fail in one or two places per side; the hole is widest at the rail and ragged at its ends.
+    holes = {side: [(k.r(-0.75, 0.75), k.r(0.6, 1.2)) for _ in range(2 if damage > 0.15 else 1)] for side in (-1, 1)}
+    lost = lambda t, q, side: damage > 0 and any(abs(t - c) < damage * w * (q - 0.3) * 1.3 for c, w in holes[side])
     for side in (-1, 1):
         for i in range(strakes):
             s0, s1 = i / strakes, (i + 1) / strakes
-            tone = mix(wood, TAR if i % 3 == 0 else GREYWOOD, 0.25 if i % 3 == 0 else 0.12 * (i % 3))
+            ragged = k.r(-0.07, 0.07) if damage else 0
+            tone = k.tint(mix(wood, TAR if i % 3 == 0 else GREYWOOD, 0.25 if i % 3 == 0 else 0.12 * (i % 3)), 7)
             for j in range(segs):
                 tm, sm = (ts[j] + ts[j + 1]) / 2, (s0 + s1) / 2
-                if torn(tm, sm) or k.rng.random() < damage * (0.25 + 1.1 * sm):
+                if torn(tm + ragged, sm) or lost(tm + ragged, sm, side):
                     continue
+                edge = lost(ts[j + 1] + ragged, sm, side) or lost(ts[j] + ragged, sm, side) or torn(ts[j + 1] + ragged, sm) or torn(ts[j] + ragged, sm)
                 a, b = (lerp(H.point(ts[q], s0, side), H.point(ts[q], s1, side), 0.5) for q in (j, j + 1))
                 up = sub(H.point(tm, s1, side), H.point(tm, s0, side))
-                c = frame(lerp(a, b, 0.5), sub(b, a), up) * cf(rz=side * 5, rx=k.r(-1.2, 1.2) * (1 + damage * 4))
-                k.part("Strake", (length(up) * 1.2 + 0.08, 0.2, length(sub(b, a)) * 1.05), c, tone, "WoodPlanks" if i == strakes - 1 else "Wood", vary=9,
+                c = frame(lerp(a, b, 0.5), sub(b, a), up) * cf(rz=side * 5, rx=k.r(-7, 7) if edge else k.r(-0.5, 0.5))
+                k.part("Strake", (length(up) * 1.2 + 0.08, 0.2, length(sub(b, a)) * 1.05), c, tone, "WoodPlanks" if i == strakes - 1 else "Wood", vary=3,
                        shadow=i >= strakes // 2)
         for j in range(segs):  # rail
             tm = (ts[j] + ts[j + 1]) / 2
-            if not torn(tm, 1) and k.rng.random() > damage * 0.9:
+            if not torn(tm, 1) and not lost(tm, 1, side):
                 k.bar("Rail", H.point(ts[j], 1, side), H.point(ts[j + 1], 1, side), 0.42, 0.3, mix(wood, PALEWOOD, 0.25), extra=0.12)
     keel = [H.point(t, 0) for t in ts]
     for j in range(segs):
@@ -188,9 +193,9 @@ def ship(k: Kit, hull: Hull, strakes=6, segs=9, wood=OLDWOOD, prow="dragon", ste
         for side in (-1, 1):
             for j in range(segs):
                 tm = (ts[j] + ts[j + 1]) / 2
-                if not torn(tm, 1) and k.rng.random() < snow:
+                if not torn(tm, 1) and not lost(tm, 1, side) and k.rng.random() < snow:
                     a, b = H.point(ts[j], 1, side), H.point(ts[j + 1], 1, side)
-                    k.bar("Snow", add(a, (0, 0.2, 0)), add(b, (0, 0.2, 0)), 0.5, 0.16, SNOW, "Snow", shadow=False, vary=4)
+                    k.bar("Snow", add(a, (0, 0.2, 0)), add(b, (0, 0.2, 0)), k.r(0.3, 0.5), k.r(0.1, 0.2), SNOW, "Snow", shadow=False, vary=4, roll=k.r(-6, 6))
     if prow:
         stem(k, H, -1, tall, prow, wood, head_scale, carve)
     if stern:

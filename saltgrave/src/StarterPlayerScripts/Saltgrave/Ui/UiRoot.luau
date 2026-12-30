@@ -2,10 +2,10 @@
 -- The interface: one owner for every screen. Gameplay and story only call what is exported here.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local StarterGui = game:GetService("StarterGui")
 
 local Shared = ReplicatedStorage:WaitForChild("Saltgrave")
 local Net = require(Shared:WaitForChild("Net"))
+local Strings = require(Shared:WaitForChild("Content"):WaitForChild("Strings"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local Theme = require(script.Parent.Theme)
@@ -21,7 +21,6 @@ local BossBar = require(script.Parent.BossBar)
 local FireMenu = require(script.Parent.FireMenu)
 local DeathScreen = require(script.Parent.DeathScreen)
 local Toasts = require(script.Parent.Toasts)
-local Words = require(script.Parent.Words)
 
 local UiRoot = {}
 
@@ -44,7 +43,7 @@ local phase = "Loading"
 local phaseTurn = 0
 local hudWanted = true
 local profile: Types.ProfileView? = nil
-local firesBefore: { [string]: boolean }? = nil
+local newFire: string? = nil -- a fire lit a moment ago, before its menu opens
 
 local function str(v: unknown, fallback: string): string
 	return if type(v) == "string" then v else fallback
@@ -77,7 +76,6 @@ local function onPhase(p: Parts, name: string, data: { [string]: unknown })
 		p.subtitles.say(nil, nil)
 		p.boss.set(nil, "")
 		p.hud.setBoss(nil)
-		firesBefore = nil
 		local function show()
 			if turn == phaseTurn then
 				p.death.close()
@@ -111,12 +109,10 @@ local function onPhase(p: Parts, name: string, data: { [string]: unknown })
 		local id = str(data.fireId, "")
 		local title = str(data.title, "")
 		-- A fire that was dark until now gets its moment first.
-		local fresh = firesBefore ~= nil and not firesBefore[id]
-		if firesBefore then
-			firesBefore[id] = true
-		end
+		local fresh = newFire
+		newFire = nil
 		if fresh then
-			p.overlay.banner("Fire", "The fire holds", 2.2)
+			p.overlay.banner("Fire", "The fire holds", 2.2, fresh)
 			task.delay(2.4, function()
 				if turn == phaseTurn then
 					p.fire.open(id, title)
@@ -130,14 +126,6 @@ end
 
 local function onProfile(p: Parts, view: Types.ProfileView)
 	profile = view
-	local ch = view.character
-	if ch and not firesBefore then
-		local set: { [string]: boolean } = {}
-		for _, id in ch.fires do
-			set[id] = true
-		end
-		firesBefore = set
-	end
 	p.menu.setProfile(view)
 	p.hud.setProfile(view)
 	p.fire.setProfile(view)
@@ -268,6 +256,7 @@ function UiRoot.start(hooks: Hooks)
 		end
 	end)
 	Net.event("PlayScene").OnClientEvent:Connect(function(_id: any)
+		phaseTurn += 1 -- a scene now owns the black
 		menu.close()
 	end)
 	Net.event("Boss").OnClientEvent:Connect(function(model: any, title: any)
@@ -280,21 +269,12 @@ function UiRoot.start(hooks: Hooks)
 	end)
 	Net.event("Toast").OnClientEvent:Connect(function(key: any, value: any)
 		if type(key) == "string" then
-			toasts.push(Words.toast(key, if value == nil then nil else tostring(value)))
-		end
-	end)
-
-	-- None of Roblox's own panels belong on this shore. The calls can fail while the client is still waking.
-	task.spawn(function()
-		for _ = 1, 20 do
-			local ok = pcall(function()
-				StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
-				StarterGui:SetCore("ResetButtonCallback", false)
-			end)
-			if ok then
-				return
+			local said = if value == nil then nil else tostring(value)
+			if key == "FireLit" then
+				newFire = said or "" -- told by the banner instead
+			elseif phase ~= "Fire" then -- the stat sheet already shows what a level did
+				toasts.push(Strings.toast(key, said))
 			end
-			task.wait(0.5)
 		end
 	end)
 end

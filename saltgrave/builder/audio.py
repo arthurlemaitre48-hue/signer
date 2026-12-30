@@ -379,6 +379,19 @@ def wind_loop():
     return y
 
 
+def wind_high_loop():
+    """Thin air over the ridge; a bed to lay on top of wind_loop."""
+    g, sec = rng("wind_high_loop"), 14.0
+    t = T(sec)
+    cyc = lambda k, p: np.sin(TAU * k * t / sec + p)
+    gust = np.clip(0.55 + 0.30 * cyc(1, 1.0) + 0.20 * cyc(2, 4.0) + 0.10 * cyc(5, 0.3), 0.08, 1.2)
+    y = 0.55 * noise(g, sec, 900, 5200, 1.5) * gust ** 1.6
+    for f, k, p, a in ((1180, 1, 0.2, 0.30), (1530, 2, 2.6, 0.22), (2120, 3, 4.4, 0.12)):
+        n = shaped(g.standard_normal(len(t)), peaks((f, 90, 1)))
+        y += a * n / n.std() * np.clip(0.3 + 0.7 * cyc(k, p), 0, 1) ** 2 * gust
+    return y
+
+
 def _wave(g, sec, big=1.0):
     """One swell: draws up, breaks, hisses back over the pebbles."""
     t = T(sec)
@@ -608,7 +621,7 @@ SFX = {
     "step_snow1": (lambda: _snow(0), False, -22), "step_snow2": (lambda: _snow(1), False, -22), "step_snow3": (lambda: _snow(2), False, -22),
     "step_wood": (step_wood, False, -20), "dodge": (dodge, False, -20), "drink": (drink, False, -19),
     "fire_light": (fire_light, False, -15), "fire_loop": (fire_loop, True, -22), "wind_loop": (wind_loop, True, -20),
-    "sea_loop": (sea_loop, True, -18), "toll_gain": (toll_gain, False, -19), "toll_lost": (toll_lost, False, -17),
+    "wind_high_loop": (wind_high_loop, True, -24), "sea_loop": (sea_loop, True, -18), "toll_gain": (toll_gain, False, -19), "toll_lost": (toll_lost, False, -17),
     "death": (death, False, -13), "boss_roar": (boss_roar, False, -10), "ui_hover": (ui_hover, False, -28),
     "ui_press": (ui_press, False, -20), "ui_back": (ui_back, False, -21), "level_up": (level_up, False, -15),
     "scene_wave": (scene_wave, False, -14),

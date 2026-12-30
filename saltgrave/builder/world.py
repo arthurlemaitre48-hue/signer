@@ -168,7 +168,7 @@ class World:
             c = at * cf(side * 1.7, 1.18, t * 21 - 0.1)
             self.marker(f"Actor_Dead{i + 1}", c * cf(ry=180))  # rowers face the stern
         far = self.kit("Rowers_Far", look_at((-92, -1.4, -150), (-150, -1.4, -96)))
-        ship(far, Hull(38, 4.2, 3.6, 1.4, 2.5), strakes=3, segs=5, wood=TAR, prow="dragon", stern=None, carve=False, tall=5.5, ribs=0, benches=3, deck=1.0, oars=True, solid=False)
+        ship(far, Hull(38, 4.2, 3.6, 1.4, 2.5), strakes=3, segs=5, wood=TAR, prow="dragon", stern=None, carve=False, tall=5.5, ribs=0, benches=2, deck=0.0, oars=True, solid=False)
 
     def way(self):
         """Posts, ropes, fences and torches that lead the eye along the path."""
@@ -186,7 +186,7 @@ class World:
             torch(self.kit("Torch", self.ground(a, b, yaw)), self.rng.uniform(5.4, 6.6), shadows=False)
             self.claim(a, b, 1.6)
         posts = []
-        for x, off, h, cl in ((-160, 7, 8.5, 1), (-157, -7.5, 7.2, 0), (-116, 7.5, 9.5, 1), (-111, -7.5, 8.2, 1), (-90, -7, 6.8, 0), (1, 7.5, 8.2, 1), (4, -7.0, 7.6, 0), (76, 7, 8.8, 1), (110, 8, 9.2, 1)):
+        for x, off, h, cl in ((-160, 7, 8.5, 1), (-157, -7.5, 7.2, 0), (-116, 7.5, 9.5, 1), (-111, -7.5, 8.2, 1), (1, 7.5, 8.2, 1), (76, 7, 8.8, 1), (110, 8, 9.2, 1)):
             a, b, yaw = side(at(x), off)
             c = self.ground(a, b, yaw + 180 + (18 if off > 0 else -18), 0.2) * cf(rx=self.rng.uniform(-5, 5), rz=self.rng.uniform(-6, 6))
             carved_post(self.kit("Post", c), h, True, bool(cl))
@@ -275,10 +275,14 @@ class World:
             k.part("Hoop", (0.18, r, r), cf(0, y, 0, rz=90), RUST, "CorrodedMetal", "Cylinder", alpha=0.0)
         k.part("Snow", (0.7, 3.6, 3.6), cf(0, 21.1, 0, rz=90), SNOW, "Snow", "Cylinder", vary=4)
         self.claim(59, 45, 7)
-        x = T.STREAM_X + 3
-        z = float(T.cliff_z(x)) - 1
-        icefall(self.kit("Icefall", cf(x, height_at(x, z - 6) - 1, z + 1)), 18, 46)
-        self.claim(x, z, 14)
+        def face(x, y):
+            z = 40.0
+            while height_at(x, z) < y and z < 125:
+                z += 0.5
+            return z
+        x = T.STREAM_X + math.sin(66 / 13) * 5
+        icefall(self.kit("Icefall", CF()), x, face)
+        self.claim(x, 62, 13)
 
     def shipgrave(self):
         # The great ship, half gone into the sea. Everything in the cove looks at it.
@@ -353,42 +357,31 @@ class World:
         beach = lambda x: float(shore_z(x)) + rnd.uniform(-2, 17)
 
         def pines(x, z):
-            pine(self.kit("Pine", self.ground(x, z, rnd.uniform(0, 360), 0.5)), rnd.uniform(14, 29), 5)
-        for x, z in ((-168, 27), (-160, 31), (-172, 37), (-112, 26), (-104, 29), (-82, 27), (-88, 33), (-28, 47), (-20, 52), (18, 53), (48, 48), (80, 37), (98, 26), (107, 24), (-6, 53), (-220, 20)):
+            pine(self.kit("Pine", self.ground(x, z, rnd.uniform(0, 360), 0.5)), rnd.uniform(15, 30))
+        for x, z in ((-168, 27), (-161, 32), (-112, 26), (-105, 30), (-81, 28), (-27, 46), (-20, 50), (16, 51), (83, 34), (97, 25)):
             if all(math.hypot(x - a, z - b) > q * 0.8 for a, b, q in self.taken):
                 pines(x, z)
                 self.claim(x, z, 3.5)
-        # basalt grows out of the cliff foot
-        for x in range(-214, 236, 12):
-            x += rnd.uniform(-3, 3)
-            z = float(T.cliff_z(x)) - 14
-            while T.slope_at(x, z) < 34 and z < 90:
-                z += 2
-            z += rnd.uniform(-2, 1.5)
-            if math.hypot(x - AX, z - AZ) < 60 or not self.free(x, z, 3, 7):
-                continue
-            k = self.kit("Columns", self.ground(x, z, rnd.uniform(0, 60), 1.5))
-            n, h0 = rnd.randint(3, 4), rnd.uniform(4, 11)
-            for i in range(n):
-                a = rnd.uniform(0, 6.28)
-                d = 0 if i == 0 else rnd.uniform(2.0, 3.0)
-                basalt_column(k, cf(math.cos(a) * d, 0, math.sin(a) * d, rnd.uniform(-3, 3), 0, rnd.uniform(-3, 3)), rnd.uniform(1.3, 2.3), h0 * (1 if i == 0 else rnd.uniform(0.35, 0.85)), i < 2)
-            self.claim(x, z, 4)
         k = self.kit("Rocks", CF())
 
         def rocks(x, z):
-            if T.slope_at(x, z) > 27:
+            if T.slope_at(x, z) > 24:
                 return
-            s = rnd.uniform(2.2, 6.2)
+            s = rnd.uniform(2.0, 4.6)
             k.rock(self.ground(x, z, 0, s * 0.12, 0.5), (s, s * rnd.uniform(0.5, 0.9), s * rnd.uniform(0.7, 1.1)), rnd.choice((STONE, DARKSTONE, BASALT)), rnd.choice(("Rock", "Slate", "Basalt")))
-        self.scatter(46, -214, 128, inland, 3.4, 5.5, rocks)
-        self.scatter(24, -214, 128, beach, 3.4, 6, rocks)
-        for x, z, s in ((-118, -28, 13), (-124, -36, 9), (24, -22, 10), (92, -48, 12), (100, -56, 8), (232, -30, 12)):  # skerries against the shore
-            k.rock(cf(x, height_at(x, z) - 1.5, z), (s, s * 0.9 - min(height_at(x, z), 0) * 0.6, s * 0.9), BASALT, "Basalt", bits=3, snow=False)
-        self.scatter(8, -214, 124, beach, 4.5, 6, lambda x, z: driftwood(self.kit("Driftwood", self.ground(x, z, rnd.uniform(0, 180), 0.1, 0.8)), rnd.choice((4, 5))))
+        self.scatter(30, -214, 128, inland, 2.6, 5.5, rocks)
+        self.scatter(18, -214, 128, beach, 2.6, 6, rocks)
+        for ox, oz, r, _ in T.OUTCROPS:  # loose stone at the foot of each outcrop
+            for i in range(2):
+                a, q = rnd.uniform(0, 6.28), rnd.uniform(1.6, 3.4)
+                x, z = ox + math.cos(a) * r * 1.15, oz + math.sin(a) * r * 1.15
+                if float(path_distance(x, z)[0][0]) > 7 and T.slope_at(x, z) < 35:
+                    k.rock(self.ground(x, z, 0, q * 0.1), (q, q * 0.8, q), STONE, "Slate", bits=3)
+        self.scatter(6, -214, 124, beach, 4.5, 6, lambda x, z: driftwood(self.kit("Driftwood", self.ground(x, z, rnd.uniform(0, 180), 0.1, 0.8)), rnd.choice((4, 5))))
 
+        self.trodden()
         k = self.kit("Shingle", CF())
-        for i in range(70):
+        for i in range(58):
             x = rnd.uniform(-214, 226)
             z = float(shore_z(x)) + rnd.gauss(4, 4)
             s = rnd.uniform(0.35, 1.3)
@@ -405,7 +398,7 @@ class World:
                     d = s * (1 - q * 0.28)
                     k.part("Sheen", (0.05, d, d), c * cf(q * s * 0.36, 0.012 * q, math.sin(q * 2.2) * s * 0.3, rz=90), (58, 62, 66), "Glass", "Cylinder", alpha=0.72, vary=3, shadow=False, Reflectance=0.1)
         k = self.kit("SeaIce", CF())
-        for i in range(80):
+        for i in range(66):
             x = rnd.uniform(-216, 228)
             z = float(shore_z(x)) - 2 - abs(rnd.gauss(0, 16))
             if height_at(x, z) > -0.6 or (abs(x + 194) < 13 and z > -76):
@@ -416,7 +409,7 @@ class World:
             for q in range(2 if s > 2 else 1):  # two slabs across each other make a broken outline
                 k.part("Floe", (s, 0.3 + q * 0.05, s * rnd.uniform(0.45, 0.75)), c * cf(q * s * 0.12, 0, q * s * 0.1, 0, q * rnd.uniform(35, 75), 0), tone, "Glacier" if rnd.random() < 0.6 else "Ice", shadow=False, vary=5)
         k = self.kit("Straw", CF())  # dead grass through the snow
-        for i in range(46):
+        for i in range(32):
             x = rnd.uniform(-214, 128)
             z = rnd.uniform(float(shore_z(x)) + 14, float(T.cliff_z(x)) - 3)
             if not self.free(x, z, 0.5, 3.6):
@@ -432,6 +425,52 @@ class World:
             if self.free(x, z, 1, 4):
                 c = self.ground(x, z, rnd.uniform(0, 360), -0.12, 1)
                 oar(k, c.point((-3.5, 0, 0)), c.point((3.5, 0.05, 0)), broken=rnd.random() < 0.5)
+
+    def trodden(self):
+        """What feet, sledges and thaw leave along the path."""
+        p, rnd = T.path_samples(), self.rng
+        k = self.kit("Trodden", CF())
+        for i in range(8, len(p) - 34, 3):
+            x, z = p[i, 0], p[i, 1]
+            yaw = math.degrees(math.atan2(p[i + 1, 0] - x, p[i + 1, 1] - z))
+            if math.hypot(x - T.STREAM_X, z - 32) < 10:
+                continue
+            c = self.ground(x, z, yaw, 0, 1)
+            for side in (-1, 1):
+                g = side * rnd.uniform(3.6, 5.6)
+                q = c.point((g, 0, rnd.uniform(-2, 2)))
+                e = self.ground(q[0], q[2], rnd.uniform(0, 360), 0.0, 1)
+                pick = rnd.random()
+                if pick < 0.6:  # kicked-up, dirty snow
+                    q = rnd.uniform(0.35, 1.0)
+                    k.part("Clod", (q * 2.4,) * 3, e * cf(0, -q * 1.2 + rnd.uniform(0.07, 0.2), 0), mix(SNOW, (112, 105, 98), rnd.uniform(0.15, 0.6)), "Snow", "Ball", shadow=False)
+                elif pick < 0.85:
+                    s = rnd.uniform(0.4, 1.1)
+                    k.part("Stone", (s, s * 0.6, s * 0.8), e * cf(0, 0.05, 0, rnd.uniform(-25, 25), 0, rnd.uniform(-25, 25)), rnd.choice((STONE, DARKSTONE, BASALT)), "Slate", vary=12, shadow=False)
+            if i % 2:  # sledge ruts, broken off and beginning again
+                for side in (-1, 1):
+                    if rnd.random() < 0.7:
+                        k.part("Rut", (rnd.uniform(0.3, 0.5), 0.06, rnd.uniform(2.5, 5.5)), c * cf(side * 1.05 + rnd.uniform(-0.15, 0.15), 0.035, rnd.uniform(-1, 1), 0, rnd.uniform(-5, 5), 0), (38, 35, 33), "Mud", shadow=False)
+            if rnd.random() < 0.13:  # frozen puddle
+                s = rnd.uniform(1.0, 1.9)
+                for q in range(3):
+                    d = s * (1.5 - q * 0.35)
+                    k.part("Puddle", (0.05, d, d), c * cf(math.cos(q * 2.3) * s * 0.55, 0.05 + q * 0.012, math.sin(q * 2.3) * s * 0.8, rz=90), mix((86, 102, 112), DEEPICE, rnd.random() * 0.5), "Ice", "Cylinder", alpha=0.15, vary=4, shadow=False, Reflectance=0.06)
+
+    def fallen(self):
+        """By the tide line before the wrecks: someone's crossing, paid for and not finished."""
+        k = self.kit("Fallen", self.ground(119.5, -37.5, 100, 0, 1))
+        for i in range(6):
+            k.part("Canvas", (k.r(1.2, 2.2), 0.14, k.r(1.0, 1.7)), cf(k.r(-0.35, 0.35), 0.1 + 0.16 * math.sin(i * 1.3) ** 2, (i - 2.5) * 0.95, k.r(-12, 12), k.r(-25, 25), k.r(-14, 14)), SAIL, "Fabric", vary=6, shadow=True)
+        for i in range(3):
+            k.rope((-0.9 + i * 0.2, 0.25, -1.6 + i * 1.5), (1.4, 0.06, -1.2 + i * 1.7), 0.05, 3, 0.1)
+        for i in range(12):
+            a, q = k.r(0, 6.28), k.r(0.2, 1.5)
+            k.part("Coin", (0.05, 0.3, 0.3), cf(1.9 + math.cos(a) * q, 0.06, -0.4 + math.sin(a) * q, k.r(-14, 14), 0, 90 + k.r(-14, 14)), (142, 120, 78), "Metal", "Cylinder", vary=12)
+        oar(k, (-2.6, -0.8, 3.2), (-3.4, 9.0, 4.0))
+        k.part("Rag", (0.08, 1.9, 0.6), cf(-3.05, 5.6, 3.7, 7, 20, 6), RED, "Fabric", shadow=True)
+        oar(k, (2.8, 0.1, -4.2), (4.3, 0.16, 3.4), broken=True)
+        self.claim(119, -37, 8)
 
     def light(self):
         """Fake volumetrics, fog banks and bounce. All of it is cheap and shadowless."""
@@ -522,7 +561,8 @@ def build() -> Inst:
     w.stones()
     w.shipgrave()
     w.sails()
-    for x, z in ((-133, 15), (-95, -15), (-45, -25), (17, 45), (26, 12), (53, 34), (59, 14), (-190, -12), (108, -30)):
+    w.fallen()
+    for x, z in ((112, -38), (106, -36), (-133, 15), (-95, -15), (-45, -25), (17, 45), (26, 12), (53, 34), (59, 14), (-190, -12), (102, -37)):
         w.claim(x, z, 3.5)
     w.nature()
     w.light()

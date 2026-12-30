@@ -81,6 +81,12 @@ def test_cameras():
         for d in range(1, 12):
             q = c.point((0, 0, -d))
             assert q[1] > T.height_at(q[0], q[2]), (a, "looks into the ground")
+    for n in ("End_2A", "End_2B"):  # the three jarls' sails all show
+        c = MARK[n]["CFrame"].inverse()
+        for i in (1, 2, 3):
+            sail = next(m for m in FOLDERS["Props"].children if m.name == f"Sail_{i}")
+            x, y, z = c.point(next(p for p in sail.walk() if p.name == "Mast")["CFrame"].p)
+            assert z < 0 and abs(x / z) < math.tan(math.radians(26)) * 16 / 9, (n, i)
 
 
 def walkable_grid():

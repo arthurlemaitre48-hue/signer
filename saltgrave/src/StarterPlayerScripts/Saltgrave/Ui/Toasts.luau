@@ -44,7 +44,7 @@ function Toasts.new(parent: Instance): Toasts
 		end,
 		layout = function(view: Theme.View)
 			local small = view.compact
-			group.Size = UDim2.fromOffset(if small then 560 else 760, if small then 46 else 58)
+			group.Size = UDim2.fromOffset(if small then 860 else 1080, if small then 46 else 58)
 			group.Position = UDim2.new(0.5, 0, 0, if small then 110 else 170)
 			words.TextSize = if small then 24 else 27
 		end,

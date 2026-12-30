@@ -72,6 +72,25 @@ function CameraRig.release()
 	end
 end
 
+-- Behind the menu, while nobody has a body: the shore from MenuCamera, breathing slowly.
+-- A scene writes the camera later in the frame and wins.
+function CameraRig.vista()
+	local camera = Workspace.CurrentCamera
+	local world = Workspace:FindFirstChild("World")
+	local markers = world and world:FindFirstChild("Markers")
+	local marker = markers and markers:FindFirstChild("MenuCamera")
+	if not camera or not marker or not marker:IsA("BasePart") then
+		return
+	end
+	local t = os.clock()
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.FieldOfView = 46
+	camera.CFrame = marker.CFrame
+		* CFrame.new(math.sin(t * 0.05) * 2.2, math.sin(t * 0.037) * 0.5, 0)
+		* CFrame.Angles(math.noise(t * 0.12, 1) * 0.012, math.noise(t * 0.1, 5) * 0.018, math.noise(t * 0.09, 9) * 0.006)
+	camera.Focus = marker.CFrame * CFrame.new(0, 0, -60)
+end
+
 function CameraRig.recenter(root: BasePart)
 	recenter = yawOf(root.CFrame.LookVector)
 end

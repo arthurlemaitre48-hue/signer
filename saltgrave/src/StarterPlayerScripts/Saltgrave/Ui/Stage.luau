@@ -64,7 +64,6 @@ local function screenGui(name: string, order: number, insets: Enum.ScreenInsets)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = name
 	gui.DisplayOrder = order
-	gui.IgnoreGuiInset = true
 	gui.ScreenInsets = insets
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling

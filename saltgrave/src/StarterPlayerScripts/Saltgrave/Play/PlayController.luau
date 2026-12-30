@@ -178,6 +178,8 @@ local function render(dt: number)
 	if not usable or not me or not r then
 		if me then
 			Actions.update()
+		else
+			CameraRig.vista()
 		end
 		return
 	end

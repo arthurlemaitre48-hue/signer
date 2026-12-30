@@ -35,7 +35,7 @@ STACKS = [(-120, -138, 9, 44), (-104, -150, 6, 26), (-36, -186, 13, 62), (-20, -
 # index -> (Enum.Material name, terrain tint)
 MATERIALS = [
     ("Sand", (74, 71, 67)), ("Mud", (57, 53, 50)), ("Ground", (76, 72, 68)), ("Snow", (205, 212, 222)),
-    ("Rock", (92, 93, 96)), ("Slate", (82, 87, 94)), ("Basalt", (54, 57, 63)), ("Glacier", (146, 176, 192)),
+    ("Rock", (92, 93, 96)), ("Slate", (82, 87, 94)), ("Basalt", (54, 57, 63)), ("Glacier", (176, 192, 202)),
     ("Ice", (118, 142, 156)),
 ]
 SAND, MUD, GROUND, SNOW, ROCK, SLATE, BASALT, GLACIER, ICE = range(9)
@@ -106,6 +106,13 @@ PADS = [(*FIRES["Landing"], 9, 5.2), (*FIRES["Netmakers"], 11, 8.4), (*FIRES["Sh
         (-66, 14, 11, 8.0), (-44, 32, 12, 10.0), (-8, 34, 12, 11.0), (-14, -4, 10, 7.0), (-206, 0, 10, 5.4)]
 
 
+# Outcrops too big for parts: x, z, radius, height
+OUTCROPS = [(-150, 30, 7, 6), (-128, -12, 6, 4), (-117, -22, 8, 9), (-121, -31, 6, 6), (-100, 25, 6, 5), (-88, 24, 7, 7), (-24, -20, 6, 4), (2, 46, 8, 7),
+            (24, -14, 8, 8), (58, -12, 6, 4), (74, 36, 6, 6), (95, -46, 8, 8), (103, -54, 6, 5), (106, 25, 8, 8), (-182, 24, 7, 6), (-214, -24, 7, 6), (122, 24, 6, 6)]
+# Cliff face: studs into the rock -> height. Risers are near vertical, treads hold snow.
+STRATA = ([-60, 0, 3, 10, 13, 21, 24, 32, 35, 60, 400], [0, 0, 14, 16, 31, 33, 47, 49.5, 62, 67, 100])
+
+
 @lru_cache(1)
 def maps():
     """-> heights, materials as [z][x] arrays sampled at voxel column centres."""
@@ -124,29 +131,43 @@ def maps():
     for x, z, r, y in PADS:
         h = h + (y - h) * (1 - smooth(r, r + 9, np.hypot(X - x, Z - z)))
 
-    # Cliffs: how far "into the rock" each column is
-    wob = fbm(X, Z, 34, 21) * 9 + fbm(X, Z, 11, 5) * 3
+    # Cliffs: how far "into the rock" each column is, bitten by gullies and thickened by the icefall
+    sx = STREAM_X + np.sin(Z / 13) * 5
+    along = X + Z * 0.35
+    gully = np.clip(1 - np.abs(value_noise(along, Z * 0.2, 19, 8)) * 4.2, 0, 1) ** 1.5 * 9 + np.clip(1 - np.abs(value_noise(along, Z * 0.2, 47, 9)) * 5, 0, 1) * 9
+    fall = np.exp(-(((X - sx) / 8.5) ** 2)) * 9 * (Z > 30)
+    wob = fbm(X, Z, 34, 21) * 9 + fbm(X, Z, 9, 5) * 4 - gully * (1 - np.clip(fall / 4, 0, 1)) + fall
     back = Z - cliff_z(X) + wob
     west = (-224 - X) + wob - np.maximum(-96 - Z, 0) * 0.7
     east = (X - 236) + wob - np.maximum(-84 - Z, 0) * 0.7
     into = np.maximum(np.maximum(back, west), east)
     talus = smooth(-15, 0, into) * 5
-    wall = smooth(-1, 13, into) * 30 + smooth(12, 24, into) * 24 
-    ledge = fbm(X, Z, 40, 60) * 6
-    wall = wall * 0.45 + (np.round((wall + ledge) / 9) * 9 - ledge) * 0.55 * smooth(0, 6, wall)  # broken ledges
-    wall = np.maximum(wall, 0) + np.maximum(into - 20, 0) * 0.12 + smooth(24, 40, into) * (6 + rough * 7)
+    # beds dip and thin along the shore, so no ledge runs level for long
+    dip = fbm(X, Z * 0.3, 52, 60) * 0.32 + 1
+    wall = np.interp(into, *STRATA) * dip + smooth(6, 40, into) * fbm(X, Z, 13, 33) * 5
+    wall = np.maximum(wall, 0)
     keep = smooth(ARENA_RADIUS + 3, ARENA_RADIUS + 12, np.hypot(X - ARENA[0], Z - ARENA[1])) * smooth(5, 11, pd)
     h = h + (talus + wall) * keep
     h = np.where((into > 2) & (h < 30), np.maximum(h, wall * keep + np.minimum(h, 0) * (1 - smooth(2, 12, into))), h)
 
     for x, z, r, top in STACKS:
-        q = np.hypot((X - x), (Z - z) * 1.3) + fbm(X, Z, 9, 40) * 4
-        # a leaning, broken crown rather than a flat one
-        crown = top * (0.8 + 0.028 * (X - x) - 0.02 * (Z - z)) + fbm(X, Z, 7, int(x) & 63) * top * 0.22 - np.maximum(q, 0) * 1.6
-        h = np.maximum(h, -30 + (crown + 30) * (1 - smooth(r * 0.5, r * 1.6, q)))
+        ang = np.arctan2(Z - z, X - x)
+        lobes = 1 + 0.2 * np.sin(ang * 3 + x) + 0.13 * np.sin(ang * 5 + z)  # buttresses and cracks
+        q = np.hypot(X - x, (Z - z) * 1.25) / (r * lobes) + fbm(X, Z, 7, 40) * 0.16
+        crown = top * (0.84 + 0.03 * (X - x) - 0.02 * (Z - z)) + value_noise(X, Z, 5, int(x) & 63) * top * 0.17
+        shelf = np.interp(q, [0, 0.55, 0.68, 1.0, 1.1, 1.3, 1.42, 1.7], [1, 0.95, 0.7, 0.62, 0.26, 0.2, 0.0, -1.2])
+        body = np.where(shelf > 0, crown * shelf, shelf * 25)
+        # one or two sides have fallen away and left a shoulder for the snow
+        for turn, level in ((x * 0.7, 0.56), (x * 0.7 + 2.4, 0.34)):
+            body = np.where((np.cos(ang - turn) > 0.3) & (q > 0.12), np.minimum(body, top * level + value_noise(X, Z, 6, 3) * 1.5), body)
+        h = np.maximum(h, body)
+    bare = np.zeros((N, N), bool)
+    for x, z, r, top in OUTCROPS:
+        q = np.hypot((X - x) * (1 + 0.3 * np.sin(z)), Z - z) / r + fbm(X, Z, 8, 71) * 0.3
+        h = h + top * np.interp(q, [0, 0.45, 0.75, 1.1, 1.35], [1, 0.9, 0.5, 0.14, 0]) * smooth(5, 9, pd)
+        bare |= (q < 1.05) & (pd > 7)
 
     # Frozen stream, from the cliff to the sea
-    sx = STREAM_X + np.sin(Z / 13) * 5
     stream = (np.abs(X - sx) < 4.5 + rough) & (Z > shore_z(X) - 10) & (Z < cliff_z(X) + 12)
     h = np.where(stream, h - 0.7, h)
 
@@ -161,8 +182,10 @@ def maps():
     m = np.full((N, N), SNOW)
     m[d < 15 + grit * 5] = GROUND
     m[d < 9 + grit * 3] = SAND
-    m[pd < 3.6 + grit * 1.6] = MUD
-    m[(pd >= 3.6 + grit * 1.6) & (pd < 5.2 + grit * 2.5) & (grit > 0)] = GROUND
+    tread = grit * 1.4 + value_noise(X, Z, 6, 5) * 1.3
+    m[pd < 3.0 + tread] = MUD
+    m[(pd < 3.2) & (value_noise(X, Z, 7, 15) > 0.45)] = GROUND
+    m[(pd >= 3.0 + tread) & (pd < 5.4 + tread * 1.6) & (value_noise(X, Z, 5, 25) > 0.1)] = GROUND
     m[(r < ARENA_RADIUS + 4) & (grit < 0.25)] = MUD
     m[(r < ARENA_RADIUS + 2) & (grit < -0.35)] = GROUND
     m[(r < ARENA_RADIUS + 4) & (grit >= 0.25)] = SNOW
@@ -170,12 +193,18 @@ def maps():
     m[(r < ARENA_RADIUS + 1) & (frost > 0.12)] = ICE
     m[(r < ARENA_RADIUS + 4) & (r > ARENA_RADIUS - 9 + grit * 9) & (frost <= 0.12)] = SNOW
     m[h < -3] = MUD
-    m[(slope > 33) & (h > -28)] = ROCK
-    m[(slope > 45) & (h > -28)] = SLATE
-    m[(slope > 45) & (h > -28) & (h < 34 + grit * 14)] = BASALT
-    m[(into > 8) & (slope < 33) & (h > 8)] = SNOW
+    m[bare] = ROCK
+    m[bare & (slope < 24) & (grit > -0.3) & (d > 10)] = SNOW
+    bed = np.sin((h + fbm(X, Z, 40, 12) * 7) / 4.6)  # rock changes with height, in bands
+    steep = (h > -28) & (slope > 33)
+    m[steep] = ROCK
+    m[steep & (slope > 44)] = SLATE
+    m[steep & (slope > 44) & (bed > -0.1)] = BASALT
+    m[(slope < 47 + grit * 6) & (h > 7) & ((into > 2) | (Z < shore_z(X) - 30))] = SNOW
+    ice = (np.abs(X - sx) < 5 + 3.5 * smooth(20, -4, into) + fbm(X, Z, 7, 3) * 2) & (into > -5) & (into < 26) & (Z > 30)
+    m[ice] = GLACIER
+    m[ice & (value_noise(X, Z, 6, 2) > 0.35)] = SNOW
     m[stream & (h > -2) & (slope < 45)] = GLACIER
-    m[stream & (slope >= 45)] = ICE
     for fx, fz in FIRES.values():
         m[np.hypot(X - fx, Z - fz) < 6] = MUD
     return h, m

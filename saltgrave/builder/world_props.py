@@ -35,8 +35,15 @@ def hut(k: Kit, w=12.0, d=16.0, wall=5.2, pitch=43, lit=False, buried=0.0):
                 L, D = slope / 3, (d + 2.0) / 3
                 k.part("Turf", (L * 1.12, k.r(0.5, 0.95), D * 1.1), top * cf(x * (a + 0.5) * L, 0.42, (b - 1) * D, k.r(-2.5, 2.5), k.r(-4, 4), k.r(-3, 3)),
                        mix(TURF, OLDWOOD, k.r(0, 0.45)), "LeafyGrass" if k.rng.random() < 0.3 else "Ground", shadow=False, vary=9)
-                if k.rng.random() < 0.72:
-                    k.part("Snow", (L * k.r(0.8, 1.2), k.r(0.25, 0.5), D * k.r(0.8, 1.15)), top * cf(x * (a + 0.5) * L, 0.92, (b - 1) * D + k.r(-0.4, 0.4), k.r(-3, 3), k.r(-14, 14), k.r(-3, 3)), SNOW, "Snow", shadow=False, vary=4)
+        # the blanket: overlapping falls of snow, each with its own thick rounded lip
+        z = -(d + 2.0) / 2
+        while z < (d + 1.0) / 2:
+            wz = k.r(2.4, 4.4)
+            L, thick = slope * (k.r(0.5, 1.0) if k.rng.random() < 0.7 else k.r(0.25, 0.5)), k.r(0.4, 0.75)
+            c = top * cf(0, 0.86, z + wz / 2, 0, k.r(-3, 3), k.r(-1.5, 1.5))
+            k.part("Snow", (L, thick, wz * 1.25), c * cf(x * L / 2, 0, 0, k.r(-2, 2)), SNOW, "Snow", shadow=False, vary=4)
+            k.part("SnowLip", (wz * 1.22, thick * 1.35, thick * 1.35), c * cf(x * L, -0.05, 0, 0, 90 + k.r(-9, 9), 0), SNOW, "Snow", "Cylinder", shadow=False, vary=4)
+            z += wz * 0.86
         k.bar("Eave", (x * (w / 2 + 1.5) * 0.99, wall - 1.35, -d / 2 - 1.3), (x * (w / 2 + 1.5) * 0.99, wall - 1.35, d / 2 + 1.3), 0.5, 0.5, GREYWOOD, kind="Cylinder")
         for i in range(8):
             if k.rng.random() < 0.8:
@@ -167,7 +174,7 @@ def runestone(k: Kit, h=7.0, w=3.4, lean=4.0):
         for i in range(int(h * 0.62 / 0.62)):
             y = y0 + i * 0.62 - 0.1
             k.part("Rune", (0.07, 0.46, 0.06), c * cf(x * (w / 2 - 0.6), y, z), RUNE, "SmoothPlastic")
-            if i % 3 != 1:
+            if i % 3 == 0:
                 k.part("Rune", (0.06, 0.26, 0.06), c * cf(x * (w / 2 - 0.6) + 0.08, y + k.r(-0.1, 0.12), z, 0, 0, k.rng.choice((-45, 45))), RUNE, "SmoothPlastic")
     ship_y = h * 0.42  # a little ship, cut in the middle
     for i in range(5):
@@ -199,7 +206,7 @@ def cairn(k: Kit, h=3.0, mark="oar"):
     k.contact(CF(), 2.6)
 
 
-def pine(k: Kit, h=20.0, tiers=6):
+def pine(k: Kit, h=20.0, tiers=7):
     """Storm-bent spruce: drooping branch fans with snow lying on them."""
     k.bounds((h * 0.42, h, h * 0.42), cf(0, h / 2 - 0.5, 0))
     lean = k.r(1, 4)
@@ -210,14 +217,15 @@ def pine(k: Kit, h=20.0, tiers=6):
         f = t / (tiers - 1)
         y = h * (0.2 + 0.72 * f)
         reach = h * (0.24 * (1 - f) ** 0.85 + 0.045)
-        n = 6 if t == 0 else 5 if t < tiers - 1 else 3
+        n = 7 if t < 3 else 6 if t < tiers - 1 else 4
         for i in range(n):
-            a = i * 360 / n + t * 37 + k.r(-13, 13)
-            L = reach * k.r(0.75, 1.15)
-            b = c * cf(0, y + k.r(-0.5, 0.5), 0, 0, a, 0) * cf(rx=-(20 + 16 * (1 - f) + k.r(-6, 6)))
-            k.part("Branch", (L * 0.62, h * 0.05, L), b * cf(0, 0, -L * 0.5), mix((40, 52, 46), (52, 58, 48), k.r(0, 1)), "LeafyGrass", "Wedge", shadow=True, vary=6)
-            if k.rng.random() < 0.5:
-                k.part("Snow", (L * 0.46, h * 0.022, L * 0.72), b * cf(k.r(-0.2, 0.2), h * 0.032, -L * 0.46, 3), SNOW, "Snow", vary=4, shadow=False)
+            a = i * 360 / n + t * 37 + k.r(-14, 14)
+            L = reach * k.r(0.7, 1.2)
+            b = c * cf(0, y + k.r(-0.7, 0.7), 0, 0, a, 0) * cf(rx=-(24 + 20 * (1 - f) + k.r(-8, 8)), rz=k.r(-16, 16))
+            k.part("Branch", (L * k.r(0.32, 0.5), h * 0.035, L), b * cf(0, 0, -L * 0.5), mix((36, 47, 42), (50, 55, 46), k.r(0, 1)), "LeafyGrass", "Wedge", shadow=True, vary=6)
+            if k.rng.random() < 0.42:
+                q = L * k.r(0.25, 0.45)  # a thin load that follows the needles down
+                k.part("Snow", (q * 0.55, h * 0.022, q), b * cf(0, h * 0.012, -L + q * 0.5 + L * k.r(0.02, 0.3), 0, k.r(-6, 6), 0), SNOW, "Snow", "Wedge", vary=4, shadow=False)
     k.part("Tip", (0.35, h * 0.1, 0.35), c * cf(0, h, 0), (44, 54, 48), "LeafyGrass", "Corner")
     k.contact(CF(), h * 0.13)
 
@@ -315,17 +323,21 @@ def basalt_column(k: Kit, at: CF, r, h, cap=True):
         k.part("Snow", (0.35, r * 1.8, r * 1.8), at * cf(0, h + 0.1, 0, rz=90), SNOW, "Snow", "Cylinder", vary=4)
 
 
-def icefall(k: Kit, w=16.0, h=40.0):
-    """Frozen waterfall of long tapering ribs."""
-    for i in range(28):
-        x = k.r(-0.5, 0.5) * w
-        L = h * k.r(0.3, 0.95) * (1 - abs(x) / w * 0.8)
-        y0 = k.r(0, h - L)
-        s = k.r(0.9, 2.6)
-        k.part("Ice", (s, L, s * 0.9), cf(x, y0 + L / 2, k.r(-1.4, 0.6) - y0 * 0.03, k.r(-2, 2), k.r(0, 90), k.r(-1.5, 1.5)), mix(ICE, DEEPICE, k.r(0, 1)), k.rng.choice(("Glacier", "Ice")), shadow=i % 3 == 0, alpha=0.12 if i % 4 == 0 else 0.0)
-        if y0 > 5:
-            t = k.r(3, 9)
-            k.spike("Icicle", (s * 0.9, t, s * 0.9), cf(x, y0 - t / 2, -0.6, 0, k.r(0, 90), 0), ICE, "Glacier")
-    for i in range(9):
-        a = k.r(0, 180)
-        k.part("Skirt", (k.r(2, 5), k.r(1, 3), k.r(2, 4)), cf(math.cos(math.radians(a)) * w * 0.5, 0.3, -math.sin(math.radians(a)) * 5, k.r(-20, 20), k.r(0, 90), k.r(-20, 20)), ICE, "Glacier", "Corner")
+def icefall(k: Kit, x0, face, top=44.0):
+    """Curtains of icicles on the frozen fall. The body of the ice is terrain; face(x, y) finds its skin."""
+    pale = lambda: mix((206, 216, 223), (150, 176, 190), k.r(0, 0.8))
+    y = top
+    while y > 5:
+        half = 4.0 + (1 - y / top) * 5.5
+        for i in range(int(half * 1.7)):
+            x = k.r(-half, half)
+            L = k.r(2.5, 9.0) * (1.15 - abs(x) / half * 0.6)
+            yy = y + k.r(-2.5, 2.5)
+            w = k.r(0.5, 1.7)
+            if face(x0 + x, yy) - face(x0 + x, max(yy - L, 1)) > 3.5 or yy < 12:
+                continue
+            z = min(face(x0 + x, yy), face(x0 + x, max(yy - L, 1)) + 1.5)
+            k.spike("Icicle", (w, L, w), cf(x0 + x, yy - L / 2, z - 0.1, k.r(-3, 3), k.r(0, 90), k.r(-3, 3)), pale(), k.rng.choice(("Glacier", "Ice")), shadow=i % 2 == 0)
+            if i % 3 == 0:  # a rib that froze as it ran
+                k.bar("IceRib", (x0 + x, yy, face(x0 + x, yy) + 0.3), (x0 + x * 1.08, yy - L * 1.2, face(x0 + x * 1.08, max(yy - L * 1.2, 1)) + 0.4), w * 1.1, w * 1.1, pale(), "Glacier", "Cylinder", shadow=True)
+        y -= k.r(5.5, 8.5)

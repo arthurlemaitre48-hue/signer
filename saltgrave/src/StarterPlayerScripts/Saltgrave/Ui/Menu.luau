@@ -316,7 +316,7 @@ function Menu.new(parent: Instance, settings: Settings.Settings, begin: (Types.M
 			if f then
 				e.name.Text = f.name
 				e.level.Text = "Level " .. f.level
-				e.cause.Text = f.cause
+				e.cause.Text = "Taken by " .. f.cause
 			end
 		end
 		if page == "Home" and lastOption then
