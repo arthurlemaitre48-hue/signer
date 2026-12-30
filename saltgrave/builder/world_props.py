@@ -323,21 +323,24 @@ def basalt_column(k: Kit, at: CF, r, h, cap=True):
         k.part("Snow", (0.35, r * 1.8, r * 1.8), at * cf(0, h + 0.1, 0, rz=90), SNOW, "Snow", "Cylinder", vary=4)
 
 
-def icefall(k: Kit, x0, face, top=44.0):
-    """Curtains of icicles on the frozen fall. The body of the ice is terrain; face(x, y) finds its skin."""
-    pale = lambda: mix((206, 216, 223), (150, 176, 190), k.r(0, 0.8))
-    y = top
-    while y > 5:
-        half = 4.0 + (1 - y / top) * 5.5
-        for i in range(int(half * 1.7)):
-            x = k.r(-half, half)
-            L = k.r(2.5, 9.0) * (1.15 - abs(x) / half * 0.6)
-            yy = y + k.r(-2.5, 2.5)
-            w = k.r(0.5, 1.7)
-            if face(x0 + x, yy) - face(x0 + x, max(yy - L, 1)) > 3.5 or yy < 12:
-                continue
-            z = min(face(x0 + x, yy), face(x0 + x, max(yy - L, 1)) + 1.5)
-            k.spike("Icicle", (w, L, w), cf(x0 + x, yy - L / 2, z - 0.1, k.r(-3, 3), k.r(0, 90), k.r(-3, 3)), pale(), k.rng.choice(("Glacier", "Ice")), shadow=i % 2 == 0)
-            if i % 3 == 0:  # a rib that froze as it ran
-                k.bar("IceRib", (x0 + x, yy, face(x0 + x, yy) + 0.3), (x0 + x * 1.08, yy - L * 1.2, face(x0 + x * 1.08, max(yy - L * 1.2, 1)) + 0.4), w * 1.1, w * 1.1, pale(), "Glacier", "Cylinder", shadow=True)
-        y -= k.r(5.5, 8.5)
+def icefall(k: Kit, x0, face, top=46.0):
+    """A frozen fall: ropes of ice that fan out down the cliff, with fringes where they broke.
+    The body of the ice is terrain; face(x, y) finds its skin."""
+    pale = lambda: mix((208, 217, 223), (146, 172, 187), k.r(0, 1))
+    n = 13
+    for i in range(n):
+        u = (i + 0.5) / n * 2 - 1 + k.r(-0.06, 0.06)
+        hi, lo = top * k.r(0.72, 1.0) * (1 - 0.18 * abs(u)), k.r(5, 16)
+        pts = []
+        for j in range(5):
+            y = hi + (lo - hi) * j / 4
+            x = x0 + u * (3.4 + 6.0 * (1 - y / top)) + k.r(-0.4, 0.4)
+            pts.append((x, y, face(x, y) - 0.15))
+        w = k.r(0.9, 2.3)
+        for j in range(4):
+            k.bar("IceRope", pts[j], pts[j + 1], w * (0.75 + j * 0.14), w * (0.75 + j * 0.14), pale(), k.rng.choice(("Glacier", "Glacier", "Ice")), "Cylinder", extra=w * 0.5, shadow=True)
+        for j in (1, 2, 3):  # fringe hanging off a bulge
+            x, y, z = pts[j]
+            L, t = k.r(2.0, 5.5), k.r(0.35, 0.8)
+            if k.rng.random() < 0.75 and face(x, y) - face(x, max(y - L, 1)) < 4:
+                k.spike("Icicle", (t, L, t), cf(x + k.r(-0.8, 0.8), y - L / 2, z - w * 0.55, 0, k.r(0, 90), k.r(-3, 3)), pale(), "Ice", shadow=False)

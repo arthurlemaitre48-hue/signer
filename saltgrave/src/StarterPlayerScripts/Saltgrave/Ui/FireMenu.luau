@@ -153,7 +153,7 @@ function FireMenu.new(parent: Instance, settings: Settings.Settings, acts: Acts)
 
 	-- Strength: what you are on the left, what you would be on the right
 	local strength = pages.Strength
-	local levelPair, heldPair, costPair = pair(strength, "Level"), pair(strength, "Toll in hand"), pair(strength, "Toll asked")
+	local levelPair, heldPair, costPair = pair(strength, "Level"), pair(strength, "Toll"), pair(strength, "Asked")
 	local statRows: { { stat: Types.StatName, button: Button.Button, value: TextLabel } } = {}
 	for _, stat in Rules.StatNames do
 		local words = Words.Stats[stat]
@@ -170,7 +170,7 @@ function FireMenu.new(parent: Instance, settings: Settings.Settings, acts: Acts)
 		rune.root.Position = UDim2.new(0, 28, 0.5, 0)
 		local label = b.root:FindFirstChild("Label") :: TextLabel
 		label.Position = UDim2.fromOffset(62, 0)
-		local value = Theme.text(b.root, { name = "Value", face = Theme.Face.Display, x = Enum.TextXAlignment.Right, size = UDim2.new(1, -20, 1, 0), z = 5 })
+		local value = Theme.text(b.root, { name = "Value", x = Enum.TextXAlignment.Right, size = UDim2.new(1, -20, 1, 0), z = 5 })
 		table.insert(statRows, { stat = stat, button = b, value = value })
 	end
 	local derived = { pair(strength, "Health"), pair(strength, "Stamina"), pair(strength, "Power"), pair(strength, "Poise"), pair(strength, "Block holds") }
@@ -360,7 +360,7 @@ function FireMenu.new(parent: Instance, settings: Settings.Settings, acts: Acts)
 		statLore.Text = Words.Stats[shownStat].says
 		local enough = ch.toll >= p.nextCost
 		local capped = valueOf(ch.stats, chosen) >= Config.MaxStat
-		give.setText(if capped then "Nothing left to add" elseif enough then chosen .. " for " .. Theme.whole(p.nextCost) .. " toll" else Theme.whole(p.nextCost - ch.toll) .. " toll short")
+		give.setText(if capped then "Nothing left to add" elseif enough then "Give " .. Theme.whole(p.nextCost) .. " toll to " .. chosen else Theme.whole(p.nextCost - ch.toll) .. " toll short")
 		give.setEnabled(enough and not capped and not busy)
 
 		-- Iron
@@ -390,7 +390,7 @@ function FireMenu.new(parent: Instance, settings: Settings.Settings, acts: Acts)
 			ironLore.Text = Words.Weapons[weapon] or ""
 			carry.setText(if ch.weapon == weapon then "In hand" else "Carry it")
 			carry.setEnabled(ch.weapon ~= weapon and not busy)
-			work.setText(if top then "Nothing left to grind" elseif ch.toll >= cost then "Work the edge for " .. Theme.whole(cost) else Theme.whole(cost - ch.toll) .. " toll short")
+			work.setText(if top then "Nothing left to grind" elseif ch.toll >= cost then "Work the edge, " .. Theme.whole(cost) .. " toll" else Theme.whole(cost - ch.toll) .. " toll short")
 			work.setEnabled(not top and ch.toll >= cost and not busy)
 		end
 
@@ -439,13 +439,13 @@ function FireMenu.new(parent: Instance, settings: Settings.Settings, acts: Acts)
 			local top = if small then math.max(24, view.barHeight + 6) else 150
 			side.Position = UDim2.fromOffset(x, top)
 			side.Size = UDim2.new(0, wide, 1, -top)
-			place.TextSize = if small then 38 else 62
-			place.Size = UDim2.new(1, 0, 0, if small then 44 else 70)
-			hornLine.TextSize = if small then 19 else 23
-			hornLine.Position = UDim2.fromOffset(2, if small then 46 else 80)
+			place.TextSize = if small then 46 else 78
+			place.Size = UDim2.new(1, 0, 0, if small then 48 else 84)
+			hornLine.TextSize = if small then 21 else 26
+			hornLine.Position = UDim2.fromOffset(2, if small then 50 else 92)
 			hornLine.Size = UDim2.new(1, 0, 0, if small then 46 else 60)
-			sideRule.Position = UDim2.fromOffset(0, if small then 98 else 150)
-			local start = if small then 108 else 178
+			sideRule.Position = UDim2.fromOffset(0, if small then 104 else 158)
+			local start = if small then 114 else 184
 			local tall = if small then math.min(62, (view.h - top - start - 14 - view.bottom) / #tabs) else 68
 			for i, t in tabs do
 				-- The way out stands a little apart.
@@ -456,11 +456,11 @@ function FireMenu.new(parent: Instance, settings: Settings.Settings, acts: Acts)
 
 			local left = x + wide + (if small then 30 else 110)
 			local width = math.min(view.w - left - view.right - (if small then 24 else 120), 1160)
-			local high = if small then view.h - 36 - view.bottom else 800
+			local high = if small then view.h - 36 - view.bottom else 760
 			sheet.Position = UDim2.fromOffset(left, if small then 18 else (view.h - high) / 2)
 			sheet.Size = UDim2.fromOffset(width, high)
 			local pad = if small then 38 else 76
-			local px = if small then 23 else 26
+			local px = if small then 25 else 29
 			local middle = if small then 34 else 70 -- between the columns
 			local half = (width - pad * 2 - middle) / 2
 			local right = pad + half + middle
@@ -481,24 +481,24 @@ function FireMenu.new(parent: Instance, settings: Settings.Settings, acts: Acts)
 			for i, r in statRows do
 				r.button.root.Position = UDim2.fromOffset(pad, statTop + (i - 1) * statTall)
 				r.button.resize(half, statTall - 6, if small then 30 else 36)
-				r.value.TextSize = if small then 28 else 34
+				r.value.TextSize = if small then 25 else 30
 			end
 			for i, p in derived do
 				lay(p, px, right, y0 + (i - 1) * row, row - 6)
 			end
-			statLore.TextSize = if small then 21 else 24
+			statLore.TextSize = if small then 23 else 27
 			statLore.TextYAlignment = Enum.TextYAlignment.Top
 			statLore.Position = UDim2.fromOffset(right, y0 + 5 * row + (if small then 14 else 34))
 			statLore.Size = UDim2.fromOffset(half, 130)
 			give.root.AnchorPoint = Vector2.new(0.5, 1)
 			give.root.Position = UDim2.new(0.5, 0, 1, if small then -28 else -62)
-			give.resize(if small then 400 else 460, if small then 56 else 64, if small then 28 else 32)
+			give.resize(if small then 400 else 460, if small then 56 else 64, if small then 25 else 30)
 
 			for i, r in weaponRows do
 				r.button.root.Position = UDim2.fromOffset(pad, y0 + (i - 1) * statTall)
 				r.button.resize(half, statTall - 6, if small then 28 else 34)
 			end
-			artScale.Scale = if small then 0.86 else 1.3
+			artScale.Scale = if small then 0.95 else 1.45
 			artBox.Position = UDim2.fromOffset(pad, y0 + 2 * statTall + (if small then 22 else 44))
 			for i, bead in edges do
 				bead.Position = UDim2.fromOffset(right + 10 + (i - 1) * (if small then 34 else 42), y0 + 18)
@@ -506,17 +506,17 @@ function FireMenu.new(parent: Instance, settings: Settings.Settings, acts: Acts)
 			for i, p in ironPairs do
 				lay(p, px, right, y0 + (if small then 44 else 60) + (i - 1) * row, row - 6)
 			end
-			ironLore.TextSize = if small then 21 else 24
+			ironLore.TextSize = if small then 23 else 27
 			ironLore.TextYAlignment = Enum.TextYAlignment.Top
 			ironLore.Position = UDim2.fromOffset(right, y0 + (if small then 58 else 94) + 4 * row)
 			ironLore.Size = UDim2.fromOffset(half, 130)
 			local plateY = if small then -28 else -62
 			carry.root.AnchorPoint = Vector2.new(0, 1)
 			carry.root.Position = UDim2.new(0, pad, 1, plateY)
-			carry.resize(half, if small then 56 else 64, if small then 28 else 32)
+			carry.resize(half, if small then 56 else 64, if small then 25 else 30)
 			work.root.AnchorPoint = Vector2.new(0, 1)
 			work.root.Position = UDim2.new(0, right, 1, plateY)
-			work.resize(half, if small then 56 else 64, if small then 28 else 32)
+			work.resize(half, if small then 56 else 64, if small then 25 else 30)
 
 			for i, r in fireRows do
 				r.button.root.Position = UDim2.fromOffset(pad, y0 + (i - 1) * (if small then 74 else 96))

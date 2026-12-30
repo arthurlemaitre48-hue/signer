@@ -527,7 +527,7 @@ local SCENES = {
 	home = function()
 		home()
 		hover("SaltgraveScreens/Home/Normal")
-		advance(1.5)
+		advance(4)
 	end,
 	hardcore = function()
 		home({ saving = false })
@@ -644,6 +644,65 @@ local SCENES = {
 		advance(1.5)
 	end,
 }
+
+-- Not a picture: walks the menus and stops with an error when a step goes wrong.
+SCENES.flow = function()
+	local asked = {}
+	local begin = remote("Begin")
+	begin.InvokeServer = function(_, mode)
+		table.insert(asked, mode)
+		return false, "Not yet"
+	end
+	home()
+	click("SaltgraveScreens/Home/Online")
+	advance(1)
+	assert(#asked == 0, "Online must stay shut")
+	click("SaltgraveScreens/Home/Normal")
+	advance(2)
+	assert(asked[1] == "Normal", "Normal did not begin")
+	assert(find("SaltgraveScreens/Detail/Line").Text == "Not yet", "the refusal is not shown")
+	assert(find("SaltgraveShade/Black").Visible == false, "left in the dark after a refusal")
+	click("SaltgraveScreens/Home/Hardcore")
+	advance(1)
+	local swear, down = find("SaltgraveScreens/Oath/Swear"), { UserInputType = E.UserInputType.MouseButton1, KeyCode = "None" }
+	swear.InputBegan:Fire(down)
+	advance(1)
+	input.InputEnded:Fire(down)
+	advance(2)
+	assert(#asked == 1, "a short press must not swear")
+	begin.InvokeServer = function(_, mode)
+		table.insert(asked, mode)
+		return true
+	end
+	swear.InputBegan:Fire(down)
+	advance(2.5)
+	assert(asked[2] == "Hardcore", "the oath did not begin Hardcore")
+	fire("Phase", "Play", {})
+	advance(2)
+	assert(not find("SaltgraveScreens/Menu").Visible, "the menu stayed")
+	fire("Phase", "Dead", { mode = "Hardcore", seconds = 6, name = "Ylva", cause = "the sea", toll = 3 })
+	advance(6)
+	fire("Profile", view({ character = false }))
+	fire("Phase", "Menu", {})
+	advance(3)
+	assert(not find("SaltgraveScreens/Menu").Visible, "the menu came before the name was read")
+	click("SaltgraveScreens/Memorial/LetGo")
+	advance(2)
+	assert(find("SaltgraveScreens/Menu").Visible and not find("SaltgraveScreens/Death").Visible, "no way back to the menu")
+	fire("Phase", "Play")
+	fire("Profile", nil)
+	fire("Phase", 7)
+	fire("Boss", "x", 3)
+	fire("Toast", nil)
+	fire("Phase", "Fire", {})
+	advance(1)
+	click("SaltgraveScreens/Fire/Side/Settings")
+	advance(1)
+	click("SaltgraveScreens/Fire/SettingsPage/Settings/Back")
+	advance(1)
+	assert(#playerGui:GetChildren() < 20, "screens are piling up")
+	print("flow ok")
+end
 
 local which = process.args[6]
 SCENES[which]()

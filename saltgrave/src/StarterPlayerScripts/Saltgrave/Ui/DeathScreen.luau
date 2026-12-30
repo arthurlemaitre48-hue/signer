@@ -24,8 +24,8 @@ function DeathScreen.new(parent: Instance, over: Overlay.Overlay): DeathScreen
 	local black = Theme.frame(group, { name = "Water", color = Color3.fromRGB(2, 3, 4), alpha = 1, z = 0 })
 	local below = Theme.frame(group, { name = "Below", anchor = Vector2.new(0.5, 0), alpha = 1 })
 	local lost = Theme.text(below, { name = "Lost", x = Enum.TextXAlignment.Center, alpha = 1 })
-	Theme.stroke(lost, C.Night, 2, 0.5, true)
-	local wake = Theme.text(below, { name = "Wake", x = Enum.TextXAlignment.Center, color = C.BoneFaint, face = Theme.Face.BodyItalic, alpha = 1 })
+	Theme.stroke(lost, C.Night, 1, 0.35, true)
+	local wake = Theme.text(below, { name = "Wake", x = Enum.TextXAlignment.Center, color = C.BoneDim, face = Theme.Face.BodyItalic, alpha = 1 })
 
 	local stone = Theme.group(group, { name = "Memorial", visible = false, z = 2 })
 	local names = Theme.frame(stone, { name = "Names" })
@@ -86,7 +86,7 @@ function DeathScreen.new(parent: Instance, over: Overlay.Overlay): DeathScreen
 				child:Destroy()
 			end
 			local h = if small then 74 else 120
-			local runes = Runes.line(names, d.name, { height = h, thickness = h * 0.085, gap = 0.36, runes = true })
+			local runes = Runes.line(names, d.name, { height = h, thickness = h * 0.1, gap = 0.36, runes = true, taper = true })
 			runes.root.AnchorPoint = Vector2.new(0.5, 1)
 			runes.root.Position = UDim2.new(0.5, 0, 0.42, if small then -8 else -20)
 			local latin = Runes.line(names, d.name, { height = h * 0.3, thickness = 3, gap = 0.7, color = C.BoneDim })
@@ -123,16 +123,16 @@ function DeathScreen.new(parent: Instance, over: Overlay.Overlay): DeathScreen
 			small = view.compact
 			below.Position = UDim2.new(0.5, 0, 0.47, if small then 118 else 186)
 			below.Size = UDim2.fromOffset(1000, 100)
-			lost.TextSize = if small then 26 else 30
+			lost.TextSize = if small then 28 else 33
 			lost.Size = UDim2.new(1, 0, 0, 44)
-			wake.TextSize = if small then 22 else 24
+			wake.TextSize = if small then 24 else 27
 			wake.Position = UDim2.fromOffset(0, 46)
 			wake.Size = UDim2.new(1, 0, 0, 36)
-			cause.TextSize = if small then 25 else 30
+			cause.TextSize = if small then 27 else 33
 			cause.AnchorPoint = Vector2.new(0.5, 0)
 			cause.Position = UDim2.new(0.5, 0, 0.52, if small then 18 else 34)
 			cause.Size = UDim2.fromOffset(900, if small then 40 else 54)
-			last.TextSize = if small then 22 else 24
+			last.TextSize = if small then 24 else 27
 			last.AnchorPoint = Vector2.new(0.5, 0)
 			last.Position = UDim2.new(0.5, 0, 0.52, if small then 62 else 96)
 			last.Size = UDim2.fromOffset(900, 40)

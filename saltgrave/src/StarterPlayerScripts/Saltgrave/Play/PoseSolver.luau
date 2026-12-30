@@ -247,10 +247,10 @@ function PoseSolver.cloak(p: Pose, out: { [string]: CFrame }, blow: number, side
 	local lean = math.clamp(-(p[1] + p[7]), -25, 80) * (1 - math.min(1, math.abs(p[42] % 360) / 40))
 	local a, b, c = blow * 0.35, blow * 0.75, blow * 0.6
 	local curl = math.sin(math.min(math.pi, rad(math.abs(p[42] % 360)) / 2)) -- wrapped round the body in a roll
-	lean += 95 * curl
+	lean += 170 * curl
 	out.Cloak1 = CFrame.Angles(rad(math.min(0, -a)), 0, rad(side * 0.3))
-	out.Cloak2 = CFrame.Angles(rad(math.clamp(lean * 0.42 - b, -60, 50)), 0, rad(side * 0.5))
-	out.Cloak3 = CFrame.Angles(rad(math.clamp(lean * 0.4 - c, -55, 60)), 0, rad(side * 0.6))
+	out.Cloak2 = CFrame.Angles(rad(math.clamp(lean * 0.42 - b, -60, 72)), 0, rad(side * 0.5))
+	out.Cloak3 = CFrame.Angles(rad(math.clamp(lean * 0.4 - c, -55, 78)), 0, rad(side * 0.6))
 end
 
 function PoseSolver.new(): Pose

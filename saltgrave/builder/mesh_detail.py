@@ -26,8 +26,9 @@ SETS = {
     "eye": Set(0.0, 0.08, 0.08),
     "hair": Set(3.6, 0.78, 0.50),
     "wool": Set(3.0, 1.0, 0.88),
-    "leather": Set(4.5, 0.82, 0.5),
-    "iron": Set(3.4, 0.72, 0.34, 1.0),
+    "leather": Set(2.0, 0.86, 0.58),
+    "iron": Set(1.7, 0.74, 0.42, 1.0),
+    "mail": Set(9.0, 0.85, 0.38, 1.0),
     "wood": Set(5.0, 0.95, 0.66),
     "bark": Set(9.0, 1.0, 0.85),
     "stone": Set(6.5, 0.96, 0.74),
@@ -84,10 +85,19 @@ def height(kind) -> np.ndarray:
     elif kind == "leather":
         h = np.tanh(_cells(10, 26) * 3.2) + 0.25 * np.tanh(_cells(11, 9) * 3) + 0.14 * _noise(12, 3, 50) - 0.3 * np.maximum(_noise(13, 6, 60, 1.5, ay=6) - 1.6, 0)
     elif kind == "iron":
-        pits = np.maximum(_noise(14, 12, 60, 1.0) - 1.0, 0)
-        dents = np.tanh(_cells(15, 7) * 2)
+        pits = np.maximum(_noise(14, 24, 100, 1.0) - 1.3, 0)
+        dents = np.tanh(_cells(15, 9) * 1.4)
         scr = np.maximum(_noise(16, 20, 100, 0.8, ax=1, ay=12) - 1.7, 0)
-        h = 0.45 * dents + 0.1 * _noise(17, 3, 40) - 0.45 * pits - 0.3 * scr
+        h = 0.5 * dents + 0.12 * _noise(17, 3, 40) - 0.35 * pits - 0.3 * scr
+    elif kind == "mail":  # rows of linked rings, every other row turned
+        h = np.zeros((N, N))
+        for lay, (ox, oy, tilt) in enumerate(((0, 0, 1), (0.5, 0.5, -1))):
+            u, v = x * 12 + ox, y * 12 + oy
+            fu, fv = u - np.round(u), v - np.round(v)
+            r = np.hypot(fu, fv * 1.05)
+            ring = np.sqrt(np.maximum(0, 1 - ((r - 0.43) / 0.135) ** 2))
+            h = np.maximum(h, ring * (0.72 + 0.4 * tilt * fv))
+        h = h + 0.03 * _noise(33, 8, 60)
     elif kind == "wood":
         warp = 0.035 * _noise(18, 1, 5, 2.2, ay=2)
         rings = np.sin(tau * (x * 7 + warp * 9))

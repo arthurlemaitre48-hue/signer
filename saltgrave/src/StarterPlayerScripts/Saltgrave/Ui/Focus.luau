@@ -28,9 +28,11 @@ end
 
 function Focus.enter(button: GuiObject?)
 	home = button
-	if device == "Gamepad" and button then
+	-- Keys that were already walking the menu keep walking it.
+	local walking = device == "Gamepad" or GuiService.SelectedObject ~= nil
+	if button and walking then
 		GuiService.SelectedObject = button
-	elseif GuiService.SelectedObject then
+	elseif not button then
 		GuiService.SelectedObject = nil
 	end
 end

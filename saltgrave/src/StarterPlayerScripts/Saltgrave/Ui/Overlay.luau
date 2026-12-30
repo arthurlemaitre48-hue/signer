@@ -36,8 +36,8 @@ function Overlay.new(under: Instance, over: Instance): Overlay
 	local band = Theme.group(over, { name = "Banner", size = UDim2.new(1, 0, 0, 330), pos = UDim2.fromScale(0, 0.47), anchor = Vector2.new(0, 0.5), visible = false })
 	local bandDark = Theme.frame(band, { name = "Band", color = Color3.new(0, 0, 0), z = 0 })
 	Theme.gradient(bandDark, nil, Theme.alphas({ { 0, 1 }, { 0.24, 0.16 }, { 0.5, 0.06 }, { 0.76, 0.16 }, { 1, 1 } }), 90)
-	local bandWarm = Theme.frame(band, { name = "Warm", size = UDim2.new(0.8, 0, 0.5, 0), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), color = C.Ember, z = 1 })
-	Theme.gradient(bandWarm, nil, Theme.alphas({ { 0, 1 }, { 0.5, 0.86 }, { 1, 1 } }), 0)
+	local bandWarm = Theme.frame(band, { name = "Warm", color = C.Ember, z = 1 })
+	Theme.gradient(bandWarm, nil, Theme.alphas({ { 0, 1 }, { 0.2, 1 }, { 0.5, 0.88 }, { 0.8, 1 }, { 1, 1 } }), 90)
 	local bandSub = Theme.text(band, { name = "Below", x = Enum.TextXAlignment.Center, color = C.BoneDim, face = Theme.Face.BodyItalic, size = UDim2.new(1, 0, 0, 40), anchor = Vector2.new(0.5, 0), z = 3 })
 	local bandToken = 0
 	local bandLine: Runes.Line? = nil
@@ -61,7 +61,7 @@ function Overlay.new(under: Instance, over: Instance): Overlay
 	oar.root.AnchorPoint = Vector2.new(0.5, 0.5)
 	oar.root.Position = UDim2.fromScale(0.5, 0.5)
 	local hold = Theme.text(ring, { name = "Hold", text = "Hold to pass on", px = 22, x = Enum.TextXAlignment.Right, color = C.BoneDim, size = UDim2.new(1, -84, 1, 0), face = Theme.Face.BodyItalic })
-	Theme.stroke(hold, C.Night, 2, 0.4, true)
+	Theme.stroke(hold, C.Night, 1, 0.35, true)
 
 	return {
 		fade = function(toBlack: boolean, seconds: number)
@@ -103,11 +103,11 @@ function Overlay.new(under: Instance, over: Instance): Overlay
 			end
 			local size = if compact then 62 else 104
 			local wide = if compact then 1000 else 1640
-			local o: Runes.Options = { height = size, thickness = size * 0.1, gap = 0.26 }
+			local o: Runes.Options = { height = size, thickness = size * 0.11, gap = 0.28, taper = true }
 			local w = Runes.measure(title, o)
 			if w > wide then
 				size *= wide / w
-				o.height, o.thickness = size, size * 0.1
+				o.height, o.thickness = size, size * 0.11
 			end
 			local middle = UDim2.fromScale(0.5, 0.46)
 			local line = Runes.line(cardGroup, title, o)
@@ -141,7 +141,7 @@ function Overlay.new(under: Instance, over: Instance): Overlay
 			end
 			bandWarm.BackgroundColor3 = if kind == "Victory" then C.FrostLit elseif kind == "Fire" then C.Ember else C.Blood
 			local size = if compact then 66 else 104
-			local line = Runes.line(band, words, { height = size, thickness = size * 0.085, gap = 0.34, color = lit, shade = dark, z = 3 })
+			local line = Runes.line(band, words, { height = size, thickness = size * 0.1, gap = 0.34, taper = true, color = lit, shade = dark, z = 3 })
 			line.root.AnchorPoint = Vector2.new(0.5, 0.5)
 			line.root.Position = UDim2.fromScale(0.5, 0.5)
 			bandLine = line

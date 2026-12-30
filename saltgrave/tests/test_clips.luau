@@ -1,4 +1,4 @@
--- python3 tools/rig_preview.py --dump .cache/rigs.json && lune run tests/test_clips.luau
+-- lune run tests/test_clips.luau   (from the saltgrave folder)
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")

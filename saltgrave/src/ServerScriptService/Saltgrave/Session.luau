@@ -492,6 +492,17 @@ function Session.travel(player: Player, target: unknown): boolean
 	return true
 end
 
+-- Roblox hands queued events to the first listener only, so say the start again once all listen.
+function Session.ready(player: Player)
+	local v = visits[player]
+	if v and v.handle and RateLimit.allow(v.limiter, "Ready", os.clock(), 1, 2) then
+		sendProfile(v)
+		if v.phase == "Menu" then
+			sendPhase(v, "Menu")
+		end
+	end
+end
+
 function Session.setSetting(player: Player, key: unknown, value: unknown)
 	local v = visits[player]
 	if v and v.handle and type(key) == "string" and RateLimit.allow(v.limiter, "Setting", os.clock(), 20, 40) then

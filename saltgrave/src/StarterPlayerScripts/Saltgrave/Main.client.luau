@@ -155,6 +155,11 @@ if soundOk then
 	guard("ambience", Sfx.startAmbience)
 end
 
+guard("ready", function()
+	task.wait() -- every start above has run up to its first wait
+	require(ReplicatedStorage.Saltgrave.Net).event("Ready"):FireServer()
+end)
+
 -- Finer bodies, built while the game runs. Nothing else depends on them.
 guard("HeroMeshes", function()
 	local module = Play:FindFirstChild("HeroMeshes")

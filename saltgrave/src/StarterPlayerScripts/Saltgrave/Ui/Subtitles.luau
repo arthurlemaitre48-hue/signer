@@ -14,11 +14,11 @@ export type Subtitles = {
 
 function Subtitles.new(parent: Instance): Subtitles
 	local group = Theme.group(parent, { name = "Subtitles", anchor = Vector2.new(0.5, 1), visible = false })
-	Carve.smoke(group, UDim2.fromScale(1, 1), UDim2.new(), Vector2.zero, 0.5)
+	Carve.smoke(group, 0.45, false)
 	local name = Theme.text(group, { name = "Speaker", x = Enum.TextXAlignment.Center, y = Enum.TextYAlignment.Bottom, color = C.Ember, face = Theme.Face.Display, z = 2 })
 	local words = Theme.text(group, { name = "Words", x = Enum.TextXAlignment.Center, y = Enum.TextYAlignment.Top, wrap = true, line = 1.15, z = 2 })
-	Theme.stroke(name, C.Night, 2, 0.3, true)
-	Theme.stroke(words, C.Night, 2, 0.3, true)
+	Theme.stroke(name, C.Night, 1, 0.35, true)
+	Theme.stroke(words, C.Night, 1, 0.35, true)
 	local on, speaking = true, false
 
 	return {
@@ -42,16 +42,19 @@ function Subtitles.new(parent: Instance): Subtitles
 		end,
 		layout = function(view: Theme.View, barred: boolean)
 			local small = view.compact
-			local px, top = if small then 25 else 32, if small then 34 else 44
+			local px, top = if small then 27 else 35, if small then 38 else 50
 			local tall = top + px * 1.25 * 1.15 * 2 + 12
-			group.Size = UDim2.fromOffset(math.min(view.w - 80, if small then 860 else 1300), tall)
+			local wide = math.min(view.w - 80, if small then 900 else 1320)
+			group.Size = UDim2.new(1, 0, 0, tall + (if small then 50 else 80))
 			local low = if barred then view.h * 0.115 + 16 elseif small then 118 else 190
-			group.Position = UDim2.new(0.5, 0, 1, -(low + view.bottom))
-			name.TextSize = if small then 25 else 32
+			group.Position = UDim2.new(0.5, 0, 1, -(low + view.bottom) + (if small then 25 else 40))
+			name.TextSize = if small then 32 else 42
 			name.Size = UDim2.new(1, 0, 0, top - 4)
+			name.Position = UDim2.fromOffset(0, if small then 25 else 40)
 			words.TextSize = px
-			words.Position = UDim2.fromOffset(40, top)
-			words.Size = UDim2.new(1, -80, 1, -top)
+			words.AnchorPoint = Vector2.new(0.5, 0)
+			words.Position = UDim2.new(0.5, 0, 0, top + (if small then 25 else 40))
+			words.Size = UDim2.fromOffset(wide, tall - top)
 		end,
 	}
 end

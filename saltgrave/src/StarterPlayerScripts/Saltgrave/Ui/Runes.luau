@@ -128,6 +128,7 @@ export type Options = {
 	gap: number?, -- between letters, in heights
 	alpha: number?,
 	runes: boolean?, -- true: transliterate into runes, false: Latin
+	taper: boolean?, -- for large letters: thin at the ends, full in the middle, as a knife leaves it
 	vertical: boolean?, -- letters under each other
 	z: number?,
 }
@@ -164,12 +165,12 @@ end
 
 local EDGE = Theme.alphas({ { 0, 1 }, { 0.14, 0 }, { 0.86, 0 }, { 1, 1 } }) -- soft long edges, so turned frames do not look stepped
 
-function Runes.cut(parent: Instance, x1: number, y1: number, x2: number, y2: number, thickness: number, lit: Color3, dark: Color3, alpha: number?, z: number?): (Frame, UIGradient)
+function Runes.cut(parent: Instance, x1: number, y1: number, x2: number, y2: number, thickness: number, lit: Color3, dark: Color3, alpha: number?, z: number?, taper: boolean?): (Frame, UIGradient)
 	local dx, dy = x2 - x1, y2 - y1
 	local len = math.sqrt(dx * dx + dy * dy)
 	local f = Theme.frame(parent, {
 		name = "Cut",
-		size = UDim2.fromOffset(len + thickness * 0.55, thickness),
+		size = if taper then UDim2.fromOffset(len + thickness * 0.35, thickness * 0.5) else UDim2.fromOffset(len + thickness * 0.55, thickness),
 		pos = UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2),
 		anchor = Vector2.new(0.5, 0.5),
 		color = Color3.new(1, 1, 1),
@@ -177,7 +178,14 @@ function Runes.cut(parent: Instance, x1: number, y1: number, x2: number, y2: num
 		alpha = alpha or 0,
 		z = z,
 	})
-	return f, Theme.gradient(f, shades(lit, dark, dx, dy), EDGE, 90)
+	local paint = shades(lit, dark, dx, dy)
+	if taper then
+		for _, part in { { 0.95, 1.2 }, { 0.86, 1.4 }, { 0.75, 1.6 }, { 0.6, 1.8 }, { 0.42, 2 } } do
+			local belly = Theme.frame(f, { name = "Belly", size = UDim2.fromScale(part[1], part[2]), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), color = Color3.new(1, 1, 1), alpha = alpha or 0 })
+			Theme.gradient(belly, paint, EDGE, 90)
+		end
+	end
+	return f, Theme.gradient(f, paint, EDGE, 90)
 end
 
 local function glyphs(text: string, asRunes: boolean): { Glyph }
@@ -229,7 +237,7 @@ function Runes.line(parent: Instance, text: string, o: Options): Line
 			table.insert(letters, letter)
 			table.insert(places, ox)
 			for _, s in g.s do
-				local f, paint = Runes.cut(letter, s[1] * h, s[2] * h, s[3] * h, s[4] * h, t, lit, dark, o.alpha)
+				local f, paint = Runes.cut(letter, s[1] * h, s[2] * h, s[3] * h, s[4] * h, t, lit, dark, o.alpha, nil, o.taper)
 				table.insert(cuts, { frame = f, size = f.Size, pos = f.Position, start = UDim2.fromOffset(s[1] * h, s[2] * h) })
 				table.insert(paints, paint)
 			end

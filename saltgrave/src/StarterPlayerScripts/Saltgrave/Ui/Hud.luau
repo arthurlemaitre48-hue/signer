@@ -11,6 +11,7 @@ local Theme = require(script.Parent.Theme)
 local Carve = require(script.Parent.Carve)
 local Bar = require(script.Parent.Bar)
 local Icons = require(script.Parent.Icons)
+local Runes = require(script.Parent.Runes)
 local Tally = require(script.Parent.Tally)
 
 local C = Theme.Color
@@ -31,7 +32,7 @@ export type Hud = {
 }
 
 type Slot = { root: Frame, name: TextLabel }
-type Head = { gui: BillboardGui, group: CanvasGroup, bar: Bar.Bar, model: Model? }
+type Head = { gui: BillboardGui, bar: Bar.Bar, model: Model? }
 
 local function number(model: Instance, key: string): number?
 	local v = model:GetAttribute(key)
@@ -46,8 +47,8 @@ local function slot(parent: Instance, name: string): Slot
 	for _, corner in { Vector2.new(0, 0), Vector2.new(1, 1) } do
 		Carve.corner(root, corner, 30, 3)
 	end
-	local label = Theme.text(root, { name = "Label", face = Theme.Face.Display, color = C.BoneDim, z = 6 })
-	Theme.stroke(label, C.Night, 2, 0.3, true)
+	local label = Theme.text(root, { name = "Label", color = C.Bone, z = 6 })
+	Theme.stroke(label, C.Night, 1, 0.35, true)
 	return { root = root, name = label }
 end
 
@@ -59,29 +60,33 @@ function Hud.new(parent: Instance, worldParent: Instance): Hud
 	local kit = Theme.group(parent, { name = "Kit", visible = false })
 	local arm, horn = slot(kit, "Weapon"), slot(kit, "Horn")
 	local arms: { [string]: Frame } = {}
-	Icons.draw(horn.root, "Horn", 74)
+	Icons.draw(horn.root, "Horn", 70)
 	horn.name.TextXAlignment = Enum.TextXAlignment.Right
 	horn.name.TextYAlignment = Enum.TextYAlignment.Bottom
 
 	local purse = Theme.group(parent, { name = "Purse", visible = false })
-	Carve.smoke(purse, UDim2.fromScale(1, 1), UDim2.new(), Vector2.zero, 0.55)
-	Carve.rule(purse, UDim2.new(0.5, 0, 1, -2), UDim2.new(1, 0, 0, 1))
+	local hush = Theme.frame(purse, { name = "Hush", color = C.Night, anchor = Vector2.new(0, 1), pos = UDim2.fromScale(0, 1), z = 0 })
+	Theme.gradient(hush, nil, Theme.alphas({ { 0, 1 }, { 0.5, 0.5 }, { 0.8, 0.35 }, { 1, 1 } }), 0)
+	for _, y in { 0, 1 } do
+		local edge = Theme.frame(hush, { name = "Edge", color = C.IronLit, size = UDim2.new(1, 0, 0, 1), pos = UDim2.new(0, 0, y, -y) })
+		Theme.gradient(edge, nil, Theme.alphas({ { 0, 1 }, { 0.7, 0.35 }, { 1, 1 } }), 0)
+	end
 	local coin = Icons.coin(purse, 26)
 	local tally = Tally.new(purse)
-	local gain = Theme.text(purse, { name = "Gain", x = Enum.TextXAlignment.Right, color = C.Ember, alpha = 1, face = Theme.Face.Display })
+	local gain = Theme.text(purse, { name = "Gain", x = Enum.TextXAlignment.Right, color = C.Ember, alpha = 1 })
 
 	local prompt = Theme.group(parent, { name = "Prompt", anchor = Vector2.new(0.5, 0.5), visible = false })
-	Carve.smoke(prompt, UDim2.fromScale(1, 1), UDim2.new(), Vector2.zero, 0.3)
+	Carve.smoke(prompt, 0.25, true)
 	Carve.rule(prompt, UDim2.new(0.5, 0, 0, 1), UDim2.new(0.8, 0, 0, 1))
 	Carve.rule(prompt, UDim2.new(0.5, 0, 1, -1), UDim2.new(0.8, 0, 0, 1))
 	local cap = Theme.frame(prompt, { name = "Key", color = Color3.fromRGB(18, 15, 13), anchor = Vector2.new(0, 0.5), z = 3 })
 	Theme.stroke(cap, C.IronLit, 1, 0.2)
 	Carve.edges(cap, true, 0.7, 2)
 	local capText = Theme.text(cap, { name = "KeyText", x = Enum.TextXAlignment.Center, face = Theme.Face.BodyBold, z = 4 })
-	local promptText = Theme.text(prompt, { name = "Words", x = Enum.TextXAlignment.Center, z = 3 })
-	Theme.stroke(promptText, C.Night, 2, 0.5, true)
+	local promptText = Theme.text(prompt, { name = "Words", z = 3 })
+	Theme.stroke(promptText, C.Night, 1, 0.35, true)
 
-	-- Lock mark: an ember with four small cuts turned toward it.
+	-- Lock mark
 	local mark = Instance.new("BillboardGui")
 	mark.Name = "SaltgraveLockMark"
 	mark.AlwaysOnTop = true
@@ -90,12 +95,11 @@ function Hud.new(parent: Instance, worldParent: Instance): Hud
 	mark.Size = UDim2.fromOffset(40, 40)
 	mark.Enabled = false
 	mark.Parent = worldParent
-	Carve.bead(mark, UDim2.fromScale(0.5, 0.5), 9, Color3.fromRGB(255, 176, 104), 3)
-	for i = 0, 3 do
-		local a = i * math.pi / 2
-		local tick = Theme.frame(mark, { name = "Tick", color = C.Bone, alpha = 0.15, size = UDim2.fromOffset(9, 2), anchor = Vector2.new(0.5, 0.5), pos = UDim2.new(0.5, math.cos(a) * 14, 0.5, math.sin(a) * 14), rot = math.deg(a) })
-		Theme.stroke(tick, C.Night, 1, 0.4)
-	end
+	Carve.bead(mark, UDim2.fromScale(0.5, 0.5), 7, Color3.fromRGB(255, 190, 120), 3)
+	-- Ing: four cuts that close round a small fire.
+	local ing = Runes.line(mark, "ng", { height = 40, thickness = 3.2, runes = true, color = C.Bone, shade = C.EmberDeep })
+	ing.root.AnchorPoint = Vector2.new(0.5, 0.5)
+	ing.root.Position = UDim2.fromScale(0.5, 0.5)
 
 	local heads: { Head } = {}
 	for i = 1, HEADS do
@@ -107,11 +111,10 @@ function Hud.new(parent: Instance, worldParent: Instance): Hud
 		gui.StudsOffsetWorldSpace = Vector3.new(0, 1.7, 0)
 		gui.Enabled = false
 		gui.Parent = worldParent
-		local group = Theme.group(gui, { name = "Fade" })
-		local bar = Bar.new(group, "Bar", { lit = C.BloodLit, deep = Color3.fromRGB(104, 28, 21), plain = true })
+		local bar = Bar.new(gui, "Bar", { lit = C.BloodLit, deep = Color3.fromRGB(104, 28, 21), plain = true })
 		bar.root.Size = UDim2.new(1, -4, 0, 6)
 		bar.root.Position = UDim2.fromOffset(2, 2)
-		heads[i] = { gui = gui, group = group, bar = bar, model = nil }
+		heads[i] = { gui = gui, bar = bar, model = nil }
 	end
 
 	local shown, compact, scale = false, false, 1
@@ -198,7 +201,7 @@ function Hud.new(parent: Instance, worldParent: Instance): Hud
 				-- An empty horn goes grey.
 				for _, cut in art:GetChildren() do
 					if cut:IsA("Frame") then
-						cut.BackgroundTransparency = if drinks > 0 then 0 else 0.6
+						cut.BackgroundTransparency = if drinks > 0 then 0 else 0.7
 					end
 				end
 			end
@@ -312,11 +315,12 @@ function Hud.new(parent: Instance, worldParent: Instance): Hud
 				-- "[E] Rest" shows E as a key cap. Anything else is shown as it is.
 				local key, rest = string.match(text, "^%[(.-)%]%s*(.*)$")
 				local words = rest or text
-				local px = if compact then 24 else 26
+				local px = if compact then 26 else 29
+				promptText.TextXAlignment = if key then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
 				promptText.Text = words
 				promptText.TextSize = px
 				cap.Visible = key ~= nil
-				local wordsWide = math.max(#words * px * 0.54, 40)
+				local wordsWide = math.max(#words * px * 0.44, 40)
 				local capWide = 0
 				if key then
 					capText.Text = key
@@ -388,13 +392,14 @@ function Hud.new(parent: Instance, worldParent: Instance): Hud
 			arm.root.Position = UDim2.fromOffset(4, 4)
 			horn.root.Size = UDim2.fromOffset(s * 0.8, s * 0.8)
 			horn.root.Position = UDim2.fromOffset(s + 22, 4 + s * 0.2)
-			horn.name.TextSize = if small then 26 else 34
+			horn.name.TextSize = if small then 25 else 32
 			horn.name.Size = UDim2.new(1, -6, 1, 0)
 			arm.name.Visible = not small
-			arm.name.TextSize = 25
+			arm.name.FontFace = Theme.Face.Display
+			arm.name.TextSize = 32
 			arm.name.Position = UDim2.new(0, 0, 1, 6)
-			arm.name.Size = UDim2.fromOffset(300, 32)
-			kit.Size = UDim2.fromOffset(if small then 160 else 320, s + (if small then 8 else 48))
+			arm.name.Size = UDim2.fromOffset(300, 38)
+			kit.Size = UDim2.fromOffset(if small then 160 else 320, s + (if small then 8 else 54))
 			if view.touch or small then
 				kit.AnchorPoint = Vector2.zero
 				kit.Position = UDim2.fromOffset(x - 4, y + 48)
@@ -414,27 +419,24 @@ function Hud.new(parent: Instance, worldParent: Instance): Hud
 				end
 			end
 
-			local px = if small then 32 else 42
+			local px = if small then 30 else 38
 			tally.resize(px)
 			purse.Size = UDim2.fromOffset(if small then 220 else 270, px * 1.2 + 44)
 			tally.root.AnchorPoint = Vector2.new(1, 1)
-			tally.root.Position = UDim2.new(1, -20, 1, -4)
-			coin.AnchorPoint = Vector2.new(0, 0.5)
-			coin.Position = UDim2.new(0, 24, 1, -px * 0.6 - 4)
+			hush.Size = UDim2.new(1, 0, 0, px * 1.25 + 8)
+			tally.root.Position = UDim2.new(1, -58, 1, -4)
+			coin.AnchorPoint = Vector2.new(1, 0.5)
+			coin.Position = UDim2.new(1, -18, 1, -px * 0.625 - 4)
 			gain.TextSize = if small then 24 else 28
-			gain.Size = UDim2.new(1, -22, 0, 34)
+			gain.Size = UDim2.new(1, -60, 0, 34)
 			if view.touch or small then
 				purse.AnchorPoint = Vector2.new(1, 0)
 				purse.Position = UDim2.new(1, -(12 + view.right), 0, view.top - 22)
-				gain.Position = UDim2.new(0, 0, 0, 24)
-				gain.TextXAlignment = Enum.TextXAlignment.Left
-				gain.Position = UDim2.new(0, 20, 0, 0)
 				gain.Visible = false -- the counter itself is enough on a phone
 			else
 				purse.AnchorPoint = Vector2.new(1, 1)
 				purse.Position = UDim2.new(1, -(56 + view.right), 1, -(52 + view.bottom))
 				gain.Position = UDim2.new(0, 0, 0, 2)
-				gain.TextXAlignment = Enum.TextXAlignment.Right
 				gain.Visible = true
 			end
 			prompt.Position = UDim2.fromScale(0.5, if small then 0.56 else 0.7)

@@ -2,7 +2,6 @@
 -- One name and one long bar, low in the middle.
 local Theme = require(script.Parent.Theme)
 local Bar = require(script.Parent.Bar)
-local Carve = require(script.Parent.Carve)
 
 local C = Theme.Color
 local BossBar = {}
@@ -17,9 +16,8 @@ export type BossBar = {
 
 function BossBar.new(parent: Instance): BossBar
 	local group = Theme.group(parent, { name = "Boss", anchor = Vector2.new(0.5, 1), visible = false })
-	Carve.smoke(group, UDim2.new(1, 0, 1, 0), UDim2.new(), Vector2.zero, 0.62)
 	local name = Theme.text(group, { name = "Name", face = Theme.Face.Display, z = 3 })
-	Theme.stroke(name, C.Night, 2, 0.3, true)
+	Theme.stroke(name, C.Night, 1, 0.35, true)
 	local bar = Bar.new(group, "Bar", { lit = C.BloodLit, deep = Color3.fromRGB(92, 24, 18), heavy = true, z = 3 })
 	bar.root.AnchorPoint = Vector2.new(0.5, 0)
 	local current: Model? = nil
@@ -58,12 +56,12 @@ function BossBar.new(parent: Instance): BossBar
 		layout = function(view: Theme.View)
 			local small = view.compact
 			local w = if small then 520 else 1060
-			group.Size = UDim2.fromOffset(w + 60, if small then 70 else 92)
+			group.Size = UDim2.fromOffset(w + 60, if small then 72 else 98)
 			group.Position = UDim2.new(0.5, 0, 1, -((if small then 14 else 74) + view.bottom))
-			name.TextSize = if small then 26 else 36
-			name.Size = UDim2.new(1, -60, 0, if small then 32 else 46)
+			name.TextSize = if small then 32 else 46
+			name.Size = UDim2.new(1, -60, 0, if small then 34 else 50)
 			name.Position = UDim2.fromOffset(34, 2)
-			bar.root.Position = UDim2.new(0.5, 0, 0, if small then 42 else 56)
+			bar.root.Position = UDim2.new(0.5, 0, 0, if small then 44 else 60)
 			bar.resize(w, if small then 11 else 15)
 		end,
 	}

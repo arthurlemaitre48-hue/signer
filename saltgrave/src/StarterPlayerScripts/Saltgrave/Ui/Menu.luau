@@ -59,7 +59,7 @@ function Menu.new(parent: Instance, settings: Settings.Settings, begin: (Types.M
 	-- Title
 	local crest = Theme.frame(group, { name = "Crest", anchor = Vector2.new(0.5, 0.5), size = UDim2.fromOffset(1200, 260), z = 2 })
 	local crestScale = Theme.scaler(crest, 1)
-	local title = Runes.line(crest, "Saltgrave", { height = 150, thickness = 14, gap = 0.3 })
+	local title = Runes.line(crest, "Saltgrave", { height = 150, thickness = 17, gap = 0.32, taper = true })
 	title.root.AnchorPoint = Vector2.new(0.5, 0)
 	title.root.Position = UDim2.fromScale(0.5, 0)
 	Carve.rule(crest, UDim2.new(0.5, 0, 0, 196), UDim2.fromOffset(1060, 1), C.IronLit, true)
@@ -68,7 +68,7 @@ function Menu.new(parent: Instance, settings: Settings.Settings, begin: (Types.M
 	staves.root.Position = UDim2.new(0.5, 0, 0, 224)
 
 	local press = Theme.text(group, { name = "Press", text = "Press any key", px = 28, x = Enum.TextXAlignment.Center, anchor = Vector2.new(0.5, 0.5), size = UDim2.fromOffset(700, 50), color = C.Bone, face = Theme.Face.BodyItalic, z = 2 })
-	Theme.stroke(press, C.Night, 2, 0.4, true)
+	Theme.stroke(press, C.Night, 1, 0.35, true)
 	Focus.onDevice(function(d)
 		press.Text = if d == "Touch" then "Touch the water" elseif d == "Gamepad" then "Press any button" else "Press any key"
 	end)
@@ -81,15 +81,16 @@ function Menu.new(parent: Instance, settings: Settings.Settings, begin: (Types.M
 	local partBead = list:FindFirstChild("Bead") :: Frame
 	local detail = Theme.frame(home, { name = "Detail", anchor = Vector2.new(0.5, 1) })
 	local line = Theme.text(detail, { name = "Line", x = Enum.TextXAlignment.Center, y = Enum.TextYAlignment.Top, wrap = true, line = 1.2, color = C.Bone })
-	Theme.stroke(line, C.Night, 2, 0.4, true)
-	local ledger = Theme.text(detail, { name = "Ledger", x = Enum.TextXAlignment.Center, color = C.BoneFaint, face = Theme.Face.BodyItalic, anchor = Vector2.new(0, 1), pos = UDim2.fromScale(0, 1) })
-	Theme.stroke(ledger, C.Night, 2, 0.4, true)
+	Theme.stroke(line, C.Night, 1, 0.35, true)
+	local ledger = Theme.text(detail, { name = "Ledger", x = Enum.TextXAlignment.Center, color = C.BoneDim, face = Theme.Face.BodyItalic, anchor = Vector2.new(0, 1), pos = UDim2.fromScale(0, 1) })
+	Theme.stroke(ledger, C.Night, 1, 0.35, true)
 	local notice = Theme.text(group, { name = "Notice", px = 20, color = C.BoneDim, face = Theme.Face.BodyItalic, x = Enum.TextXAlignment.Right, anchor = Vector2.new(1, 0), size = UDim2.fromOffset(560, 60), wrap = true, y = Enum.TextYAlignment.Top, z = 3 })
 
 	local profile: Types.ProfileView? = nil
 	local page: Page = "Title"
 	local opened, busy = false, false
 	local lastOption: Button.Button? = nil
+	local homeAt = 0 -- so the press that leaves the title does not also choose a mode
 	local small = false
 	local goTo: (Page) -> ()
 
@@ -129,7 +130,9 @@ function Menu.new(parent: Instance, settings: Settings.Settings, begin: (Types.M
 		table.insert(options, o)
 	end
 	add("Normal", "Normal", "l", function()
-		begin("Normal")
+		if os.clock() - homeAt > 0.35 then
+			begin("Normal")
+		end
 	end)
 	add("Hardcore", "Hardcore", "n", function()
 		goTo("Oath" :: Page)
@@ -174,7 +177,7 @@ function Menu.new(parent: Instance, settings: Settings.Settings, begin: (Types.M
 		end
 	end
 	local function hold()
-		if held or busy or page ~= "Oath" then
+		if held or busy or page ~= "Oath" or not swear.enabled() then
 			return
 		end
 		local t = 0
@@ -225,8 +228,8 @@ function Menu.new(parent: Instance, settings: Settings.Settings, begin: (Types.M
 		local under = Theme.frame(e, { name = "Under", color = C.IronLit, size = UDim2.new(1, 0, 0, 1), pos = UDim2.new(0, 0, 1, -1) })
 		Theme.gradient(under, nil, Theme.alphas({ { 0, 0.6 }, { 1, 1 } }), 0)
 		local nameText = Theme.text(e, { name = "Name", face = Theme.Face.Display, px = 34, size = UDim2.new(1, -120, 0.58, 0) })
-		local level = Theme.text(e, { name = "Level", px = 19, x = Enum.TextXAlignment.Right, color = C.BoneDim, size = UDim2.fromScale(1, 0.58) })
-		local cause = Theme.text(e, { name = "Cause", px = 19, color = C.BoneFaint, face = Theme.Face.BodyItalic, size = UDim2.new(1, 0, 0.4, 0), pos = UDim2.fromScale(0, 0.55) })
+		local level = Theme.text(e, { name = "Level", px = 21, x = Enum.TextXAlignment.Right, color = C.BoneDim, size = UDim2.fromScale(1, 0.58) })
+		local cause = Theme.text(e, { name = "Cause", px = 21, color = C.BoneDim, face = Theme.Face.BodyItalic, size = UDim2.new(1, 0, 0.4, 0), pos = UDim2.fromScale(0, 0.55) })
 		cause.TextTruncate = Enum.TextTruncate.AtEnd
 		nameText.TextTruncate = Enum.TextTruncate.AtEnd
 		entries[i] = { root = e, name = nameText, cause = cause, level = level }
@@ -250,6 +253,7 @@ function Menu.new(parent: Instance, settings: Settings.Settings, begin: (Types.M
 		Theme.show(fallen, next == "Fallen", 0.35)
 		Theme.show(settingsPage, next == "Settings", 0.35)
 		if next == "Home" then
+			homeAt = os.clock()
 			local o = lastOption or options[1]
 			Focus.enter(o.root)
 			describe(o.root.Name)
@@ -367,12 +371,12 @@ function Menu.new(parent: Instance, settings: Settings.Settings, begin: (Types.M
 		layout = function(view: Theme.View)
 			small = view.compact
 			crestScale.Scale = if small then 0.58 else 1
-			crest.Position = UDim2.fromScale(0.5, if small then 0.2 else 0.25)
+			crest.Position = UDim2.fromScale(0.5, if small then 0.18 else 0.25)
 			press.Position = UDim2.fromScale(0.5, 0.8)
-			local wide = if small then 460 else 620
+			local wide = if small then 480 else 660
 			local big, little = if small then 56 else 76, if small then 46 else 56
 			local gap = if small then 14 else 34
-			list.Position = UDim2.fromScale(0.5, if small then 0.375 else 0.44)
+			list.Position = UDim2.fromScale(0.5, if small then 0.34 else 0.44)
 			list.Size = UDim2.fromOffset(wide, big * 3 + little * 2 + gap)
 			for i, o in options do
 				local mode = i <= 3
@@ -386,17 +390,17 @@ function Menu.new(parent: Instance, settings: Settings.Settings, begin: (Types.M
 			partBead.Position = at
 			detail.Position = UDim2.new(0.5, 0, 1, -((if small then 12 else 64) + view.bottom))
 			detail.Size = UDim2.fromOffset(if small then 940 else 1100, if small then 76 else 110)
-			line.TextSize = if small then 23 else 26
+			line.TextSize = if small then 25 else 30
 			line.Size = UDim2.new(1, 0, 0, 40)
-			ledger.TextSize = if small then 20 else 21
+			ledger.TextSize = if small then 21 else 24
 			ledger.Size = UDim2.new(1, 0, 0, 30)
 			notice.Position = UDim2.new(1, -((if small then 20 else 50) + view.right), 0, (if small then 16 else 44) + view.top)
-			notice.Size = UDim2.fromOffset(if small then 300 else 480, 90)
+			notice.Size = UDim2.fromOffset(if small then 240 else 520, 110)
 
 			local high = if small then view.h - 44 - view.bottom else 700
 			oathSheet.Size = UDim2.fromOffset(if small then 920 else 1080, math.min(high, 700))
 			oathHead.root.Position = UDim2.new(0.5, 0, 0, if small then 40 else 74)
-			oathText.TextSize = if small then 24 else 27
+			oathText.TextSize = if small then 25 else 29
 			oathText.Position = UDim2.fromOffset(if small then 80 else 120, if small then 112 else 170)
 			oathText.Size = UDim2.new(1, if small then -160 else -240, 0, 270)
 			vow.root.Position = UDim2.new(0.5, 0, 1, if small then -186 else -236)
@@ -418,7 +422,7 @@ function Menu.new(parent: Instance, settings: Settings.Settings, begin: (Types.M
 				local col, row = (i - 1) // 6, (i - 1) % 6
 				e.root.Position = UDim2.new(col * 0.5, if col == 0 then pad else 30, 0, top + row * tall)
 				e.root.Size = UDim2.new(0.5, -pad - 30, 0, tall - (if small then 6 else 14))
-				e.name.TextSize = if small then 29 else 34
+				e.name.TextSize = if small then 34 else 42
 			end
 			leaveFallen.root.AnchorPoint = Vector2.new(0.5, 1)
 			leaveFallen.root.Position = UDim2.new(0.5, 0, 1, if small then -18 else -44)

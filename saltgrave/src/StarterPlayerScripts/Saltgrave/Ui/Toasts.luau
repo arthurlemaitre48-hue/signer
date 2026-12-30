@@ -11,11 +11,11 @@ export type Toasts = { push: (string) -> (), layout: (Theme.View) -> () }
 
 function Toasts.new(parent: Instance): Toasts
 	local group = Theme.group(parent, { name = "Toast", anchor = Vector2.new(0.5, 0), visible = false })
-	Carve.smoke(group, UDim2.fromScale(1, 1), UDim2.new(), Vector2.zero, 0.3)
+	Carve.smoke(group, 0.25, true)
 	Carve.rule(group, UDim2.new(0.5, 0, 0, 1), UDim2.new(0.9, 0, 0, 1))
 	Carve.rule(group, UDim2.new(0.5, 0, 1, -1), UDim2.new(0.9, 0, 0, 1))
 	local words = Theme.text(group, { name = "Words", x = Enum.TextXAlignment.Center, z = 3 })
-	Theme.stroke(words, C.Night, 2, 0.5, true)
+	Theme.stroke(words, C.Night, 1, 0.35, true)
 	local queue: { string } = {}
 	local running = false
 	local function run()
@@ -45,8 +45,8 @@ function Toasts.new(parent: Instance): Toasts
 		layout = function(view: Theme.View)
 			local small = view.compact
 			group.Size = UDim2.fromOffset(if small then 860 else 1080, if small then 46 else 58)
-			group.Position = UDim2.new(0.5, 0, 0, if small then 110 else 170)
-			words.TextSize = if small then 24 else 27
+			group.Position = UDim2.new(0.5, 0, 0, if small then 150 else 170)
+			words.TextSize = if small then 25 else 29
 		end,
 	}
 end

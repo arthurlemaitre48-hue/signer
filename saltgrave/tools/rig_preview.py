@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 from builder.rbxlx import CF  # noqa: E402
 from builder.rigs import build_rigs, build_weapons, parts_of  # noqa: E402
 
-LUNE = os.environ.get("LUNE") or shutil.which("lune") or "/tmp/claude-0/s/064971668076/scratchpad/bin/lune"
+LUNE = os.environ.get("LUNE") or shutil.which("lune") or "lune"
 
 NODE = """
 const {chromium}=require('playwright');const fs=require('fs');
@@ -31,7 +31,7 @@ const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader',
 const p=await b.newPage({viewport:{width:a.size[0],height:a.size[1]}});
 p.on('console',m=>{if(m.type()==='error')console.error(m.text())});p.on('pageerror',e=>{console.error(e.message);process.exitCode=1});
 await p.goto('file://'+a.page);await p.waitForFunction('window.ready===true',null,{timeout:120000});
-await p.screenshot({path:a.out,timeout:120000,...(a.out.endsWith('jpg')?{quality:85}:{})});
+await p.screenshot({path:a.out,timeout:120000,...(a.out.endsWith('jpg')?{quality:72}:{})});
 await b.close();})().catch(e=>{console.error(e);process.exit(1)});
 """
 

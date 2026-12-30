@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 
 local EVENTS = {
 	-- client -> server
+	"Ready", -- () every client module is listening; the server repeats what may have been missed
 	"Action", -- (kind: ActionKind, direction: Vector3?, seq: number)
 	"SceneDone", -- (sceneId: string)
 	"Interact", -- (targetId: string) a fire, the dropped toll, or a story spot

@@ -308,7 +308,7 @@ def shell_of(f, thick):
 
 def ylva():
     """Thirty-odd winters, wind-burnt, one scar through the left brow. Hood up, hair tucked away."""
-    c = Face(seed=3, jaw=-0.35, gaunt=0.22, age=0.34, nose=0.90, nose_bend=0.5, lips=1.02, brow=0.72, lid=0.78, neck=0.84, sinew=0.1)
+    c = Face(seed=3, jaw=-0.35, gaunt=0.22, age=0.34, nose=0.90, nose_bend=0.5, lips=1.02, brow=0.72, lid=0.70, neck=0.84, sinew=0.1)
     fl = flesh(c)
     cut = [(-0.150, 0.170, -0.36), (-0.172, 0.06, -0.33), (-0.196, -0.115, -0.275)]
     hairs = brows(fl, 1.25, 5, 60, rows=4)
@@ -343,6 +343,7 @@ def ylva():
         q = mirror(P)
         cap = smax(ellipsoid(P, (0, 0.15, 0.055), (0.318, 0.360, 0.392)), -(P[:, 2] + 0.12), 0.02)
         s.d = smax(cap, -(q[:, 1] - 0.02), 0.02)
+        s.add(smax(ellipsoid(P, (0, 0.17, 0.0), (0.305, 0.315, 0.372)), -(q[:, 1] - 0.325 + 0.45 * q[:, 0] ** 1.5), 0.01), 0.01)
         for p, r in locks:
             lock(s, p, r, 0.005, 10, 0.62, up=(0, 0.3, -1), tip=0.3)
         for p, r in hairs:
@@ -418,7 +419,7 @@ def ylva():
 
 
 # ------------------------------------------------------------------- the drowned
-DEAD_SKIN, DEAD_FLUSH, DEAD_LIP, DEAD_DARK = rgb(150, 160, 150), rgb(120, 124, 128), rgb(92, 94, 104), rgb(62, 66, 72)
+DEAD_SKIN, DEAD_FLUSH, DEAD_LIP, DEAD_DARK = rgb(128, 137, 127), rgb(120, 124, 128), rgb(92, 94, 104), rgb(62, 66, 72)
 
 
 def barnacles(s: Carve, f, spots, r, seed, n=5):
@@ -631,19 +632,16 @@ def shieldman():
         d = np.abs(o) - 0.010
         d = np.maximum(d, np.maximum(y - 0.155, -(y + 0.60 + 0.02 * np.sin(th * 5))))
         d = np.maximum(d, 0.98 - np.abs(th) + 0.25 * sstep(-0.2, -0.6, y))
-        row = np.round(y / 0.030)
-        a = th * 0.40 / 0.034 + 0.5 * (row % 2)
-        rr = np.hypot((a - np.round(a)) * 0.034, y - row * 0.030)
-        return d - 0.007 * np.exp(-(((rr - 0.0125) / 0.0045) ** 2))
+        return d
 
-    skin = skin_color(c, rgb(152, 156, 146), DEAD_FLUSH, DEAD_LIP, DEAD_DARK, grime=0.6, mottled=rgb(112, 124, 120))
+    skin = skin_color(c, rgb(132, 137, 127), DEAD_FLUSH, DEAD_LIP, DEAD_DARK, grime=0.6, mottled=rgb(112, 124, 120))
     iron = lambda P: np.minimum(helm(P), curtain(P))
     shells = lambda P: (lambda s: (barnacles(s, bowl, [(0.24, 0.40, -0.18), (0.31, 0.30, -0.10)], 0.020, 14, 6), s.d)[1])(Carve(P))
     parts = [
         sculpt(fl, (-0.40, -0.80, -0.48), (0.40, 0.26, 0.24), 0.0068, 5200, "skin", skin, ao=lambda P: np.minimum(hair(P), iron(P)), ao_reach=0.10, eps=0.0035),
         sculpt(hair, (-0.30, -0.66, -0.50), (0.30, 0.20, 0.10), 0.0064, 5200, "hair", wet_hair_col(rgb(58, 52, 42), rgb(122, 112, 92), 5), ao=lambda P: np.minimum(fl(P), iron(P)), ao_reach=0.06, eps=0.0035, specks=0.001),
         sculpt(helm, (-0.42, -0.18, -0.52), (0.42, 0.66, 0.52), 0.0085, 5200, "iron", rust_col(rgb(116, 116, 120), 7), ao=fl, ao_reach=0.08, eps=0.004),
-        sculpt(curtain, (-0.52, -0.66, -0.44), (0.52, 0.18, 0.60), 0.0082, 8800, "iron", rust_col(rgb(94, 92, 94), 12, 0.3), ao=iron, ao_reach=0.05, eps=0.004),
+        sculpt(curtain, (-0.52, -0.66, -0.44), (0.52, 0.18, 0.60), 0.0095, 4200, "mail", rust_col(rgb(120, 118, 120), 12, 0.3), ao=iron, ao_reach=0.05, eps=0.004),
         sculpt(shells, (0.12, 0.18, -0.36), (0.44, 0.55, 0.04), 0.0055, 900, "bone", barnacle_col, ao=helm, ao_reach=0.03, specks=0.001),
         eyes(rgb(148, 172, 176), rgb(96, 116, 122), rgb(172, 180, 172), clouded=0.72),
     ]
@@ -708,8 +706,8 @@ def hallvard():
         i = np.flatnonzero(np.abs(P[:, 1] + 0.30) < 0.20)
         if len(i):
             h = hair(P[i])
-            crust = h - 0.0065 * sstep(0.15, 0.6, noise(P[i], 11, 8) + 0.35 * noise(P[i], 40, 3))
-            d[i] = np.minimum(d[i], np.where(noise(P[i], 11, 8) + 0.35 * noise(P[i], 40, 3) > 0.12, np.maximum(crust, -(h + 0.012)), 1.0))
+            crust = h - 0.0045 * sstep(0.35, 0.8, noise(P[i], 11, 8) + 0.5 * noise(P[i], 40, 3))
+            d[i] = np.minimum(d[i], np.where(noise(P[i], 11, 8) + 0.5 * noise(P[i], 40, 3) - 1.2 * np.maximum(np.abs(P[i, 0]) - 0.16, 0) * 8 > 0.38, np.maximum(crust, -(h + 0.012)), 1.0))
         return d
 
     C = np.array([0, 0.150, 0.04], F)
@@ -759,7 +757,7 @@ def hallvard():
             d[i] = smin(d[i], dd, 0.003)
         return smax(d, -lip, 0.004)
 
-    skin = skin_color(c, rgb(142, 152, 148), rgb(126, 122, 126), rgb(100, 96, 104), rgb(66, 70, 78), grime=0.45, mottled=rgb(104, 120, 122))
+    skin = skin_color(c, rgb(124, 134, 130), rgb(126, 122, 126), rgb(100, 96, 104), rgb(66, 70, 78), grime=0.45, mottled=rgb(104, 120, 122))
 
     def hair_col(P, N, ao):
         v = 0.5 + 0.4 * noise(P * [1, 0.3, 1], 30, 4) + 0.25 * noise(P, 7, 5)
@@ -776,4 +774,5 @@ def hallvard():
         sculpt(shells, (0.14, 0.12, -0.34), (0.45, 0.56, 0.20), 0.0058, 1300, "bone", barnacle_col, ao=helm, ao_reach=0.03, specks=0.001),
         eyes(rgb(150, 178, 184), rgb(96, 118, 126), rgb(178, 186, 180), clouded=0.55),
     ]
-    return head_scale(parts)
+    # he carries his head forward, above the fur
+    return [s.moved(1, (0, 0.13, -0.13)) for s in head_scale(parts)]

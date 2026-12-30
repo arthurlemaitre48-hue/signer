@@ -42,6 +42,7 @@ export type WoodOptions = {
 	size: UDim2?,
 	pos: UDim2?,
 	cracks: number?,
+	calm: boolean?, -- no bright veins, for boards that carry text
 }
 
 -- Fills the parent (or `size`) with a plank surface.
@@ -69,7 +70,7 @@ function Carve.wood(parent: Instance, o: WoodOptions): Frame
 		local len, across, start = roll(0.15, 0.7), roll(0.02, 0.98), roll(-0.1, 0.75)
 		local line = Theme.frame(base, {
 			name = "Vein",
-			color = if roll(0, 1) < 0.7 then BLACK else C.WoodLit,
+			color = if roll(0, 1) < 0.7 or o.calm then BLACK else C.WoodLit,
 			size = if down then UDim2.new(0, roll(1, 3), len, 0) else UDim2.new(len, 0, 0, roll(1, 3)),
 			pos = if down then UDim2.fromScale(across, start) else UDim2.fromScale(start, across),
 			z = 2,
@@ -218,7 +219,7 @@ export type SheetOptions = {
 function Carve.sheet(parent: Instance?, o: SheetOptions): (Frame, Frame)
 	local root = Theme.frame(parent, { name = o.name or "Sheet", size = o.size, pos = o.pos, anchor = o.anchor, z = o.z })
 	Theme.shadow(root, 60, 0.35, 10)
-	Carve.wood(root, { seed = o.seed, along = "x", strips = 6, dark = Color3.fromRGB(10, 8, 7), lit = Color3.fromRGB(33, 25, 19), alpha = o.alpha or 0.06 })
+	Carve.wood(root, { seed = o.seed, along = "x", strips = 6, dark = Color3.fromRGB(10, 8, 7), lit = Color3.fromRGB(33, 25, 19), alpha = o.alpha or 0.06, calm = true })
 	-- A fine line, a gap, a finer line.
 	Theme.stroke(root, C.IronDeep, 2, 0.1)
 	local rule = Theme.frame(root, { name = "Rule", size = UDim2.new(1, -16, 1, -16), pos = UDim2.fromOffset(8, 8), z = 3 })
@@ -248,7 +249,7 @@ function Carve.corner(parent: Instance, corner: Vector2, reach: number, width: n
 		local a, b = C.IronLit, C.Iron
 		Theme.gradient(strap, if first then Theme.colors(a, b) else Theme.colors(b, a), Theme.alphas(if first then { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } } else { { 0, 1 }, { 0.3, 0.1 }, { 1, 0 } }), if flat then 0 else 90)
 	end
-	Carve.nail(parent, UDim2.new(corner.X, sx * (width / 2 - out + 1), corner.Y, sy * (width / 2 - out + 1)), 7, 11)
+	Carve.nail(parent, UDim2.new(corner.X, sx * (width / 2 - out + 1), corner.Y, sy * (width / 2 - out + 1)), math.min(7, width + 2), 11)
 end
 
 -- A hairline that thins out at both ends, with a small turned square in the middle.
@@ -267,11 +268,10 @@ function Carve.bead(parent: Instance, pos: UDim2, size: number, color: Color3, z
 	return bead
 end
 
--- Soft dark strip behind text that has no board of its own.
-function Carve.smoke(parent: Instance, size: UDim2, pos: UDim2, anchor: Vector2, alpha: number?): Frame
-	local f = Theme.frame(parent, { name = "Smoke", size = size, pos = pos, anchor = anchor, color = C.Night, z = 0 })
-	local a = alpha or 0.35
-	Theme.gradient(f, nil, Theme.alphas({ { 0, 1 }, { 0.22, a + (1 - a) * 0.4 }, { 0.5, a }, { 0.78, a + (1 - a) * 0.4 }, { 1, 1 } }), 0)
+-- Soft dark behind text that has no sheet of its own. `across`: fades at the left and right, else at top and bottom.
+function Carve.smoke(parent: Instance, alpha: number, across: boolean): Frame
+	local f = Theme.frame(parent, { name = "Smoke", color = C.Night, z = 0 })
+	Theme.gradient(f, nil, Theme.alphas({ { 0, 1 }, { 0.25, alpha + (1 - alpha) * 0.35 }, { 0.5, alpha }, { 0.75, alpha + (1 - alpha) * 0.35 }, { 1, 1 } }), if across then 0 else 90)
 	return f
 end
 

@@ -15,7 +15,7 @@ function Tally.new(parent: Instance): Tally
 		local strip = Theme.frame(box, { name = "Strip" })
 		local digits: { TextLabel } = {}
 		for d = 0, 9 do
-			digits[d + 1] = Theme.text(strip, { name = tostring(d), text = tostring(d), face = Theme.Face.Display, x = Enum.TextXAlignment.Center, size = UDim2.fromScale(1, 1), pos = UDim2.fromScale(0, d) })
+			digits[d + 1] = Theme.text(strip, { name = tostring(d), text = tostring(d), x = Enum.TextXAlignment.Center, size = UDim2.fromScale(1, 1), pos = UDim2.fromScale(0, d) })
 		end
 		wheels[i] = { box = box, strip = strip, digits = digits }
 	end
@@ -31,7 +31,7 @@ function Tally.new(parent: Instance): Tally
 			end
 		end,
 		resize = function(px: number)
-			local w, h = px * 0.5, px * 1.2
+			local w, h = px * 0.5, px * 1.25
 			root.Size = UDim2.fromOffset(w * PLACES, h)
 			for i, wheel in wheels do
 				wheel.box.Size = UDim2.new(0, w, 1, 0)

@@ -363,7 +363,7 @@ def seed_of(name):
 
 
 # ------------------------------------------------------------------- export
-UV_SCALE = {"skin": 5.5, "hair": 2.2, "wool": 2.4, "leather": 1.7, "iron": 1.3, "wood": 0.75, "stone": 0.33, "snow": 0.5, "eye": 1.0, "bark": 0.6, "needle": 1.2, "bone": 2.0}
+UV_SCALE = {"skin": 5.5, "hair": 2.2, "wool": 2.4, "leather": 2.9, "iron": 1.3, "mail": 2.4, "wood": 0.75, "stone": 0.33, "snow": 0.5, "eye": 1.0, "bark": 0.6, "needle": 1.2, "bone": 2.0}
 
 
 @dataclass

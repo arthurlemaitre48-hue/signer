@@ -20,7 +20,7 @@ Theme.Color = {
 	EmberDeep = Color3.fromRGB(132, 50, 22),
 	Blood = Color3.fromRGB(142, 45, 33),
 	BloodLit = Color3.fromRGB(190, 78, 56),
-	Ghost = Color3.fromRGB(214, 176, 132),
+	Ghost = Color3.fromRGB(186, 138, 98),
 	Frost = Color3.fromRGB(94, 121, 126),
 	FrostLit = Color3.fromRGB(150, 176, 177),
 }

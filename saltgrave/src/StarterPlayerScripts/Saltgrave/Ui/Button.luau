@@ -125,7 +125,7 @@ function Button.option(parent: Instance, name: string, text: string, press: () -
 		z = 4,
 		color = C.BoneDim,
 	})
-	Theme.stroke(label, C.Night, 2, 0.45, true)
+	Theme.stroke(label, C.Night, 1, 0.35, true)
 	local sub = Theme.text(b, { name = "Sub", px = 17, pos = UDim2.new(1, -14, 0, 0), anchor = Vector2.new(1, 0), size = UDim2.new(0.5, 0, 1, 0), x = Enum.TextXAlignment.Right, z = 4, color = C.BoneFaint, face = Theme.Face.BodyItalic })
 	-- A mode wears its rune on both sides, so the line stays centred.
 	local runes: { Runes.Line } = {}
@@ -183,7 +183,7 @@ function Button.option(parent: Instance, name: string, text: string, press: () -
 		end,
 		resize = function(width: number, height: number, px: number)
 			b.Size = UDim2.fromOffset(width, height)
-			label.TextSize = px
+			label.TextSize = px * 1.25 -- the display face is small for its size
 			sub.TextSize = math.max(18, px * 0.5)
 			for i, r in runes do
 				r.root.Position = UDim2.new(0.5, (if i == 1 then -1 else 1) * width * 0.33, 0.5, 0)
@@ -207,7 +207,7 @@ function Button.plate(parent: Instance, name: string, text: string, press: () ->
 	Theme.gradient(lip, nil, Theme.alphas({ { 0, 1 }, { 0.5, 0.3 }, { 1, 1 } }), 0)
 	local beads = { Carve.bead(face, UDim2.fromScale(0, 0.5), 9, C.IronLit, 5), Carve.bead(face, UDim2.fromScale(1, 0.5), 9, C.IronLit, 5) }
 	local label = Theme.text(face, { name = "Label", text = text, face = Theme.Face.Display, px = 28, x = Enum.TextXAlignment.Center, z = 9 })
-	Theme.stroke(label, C.Night, 2, 0.4, true)
+	Theme.stroke(label, C.Night, 1, 0.35, true)
 
 	local self: Button
 	local function paint(f: boolean, d: boolean)
@@ -249,7 +249,7 @@ function Button.plate(parent: Instance, name: string, text: string, press: () ->
 		end,
 		resize = function(width: number, height: number, px: number)
 			b.Size = UDim2.fromOffset(width, height)
-			label.TextSize = px
+			label.TextSize = px * 1.25 -- the display face is small for its size
 		end,
 	}
 	paint(false, false)

@@ -381,7 +381,7 @@ class World:
 
         self.trodden()
         k = self.kit("Shingle", CF())
-        for i in range(58):
+        for i in range(40):
             x = rnd.uniform(-214, 226)
             z = float(shore_z(x)) + rnd.gauss(4, 4)
             s = rnd.uniform(0.35, 1.3)
@@ -409,7 +409,7 @@ class World:
             for q in range(2 if s > 2 else 1):  # two slabs across each other make a broken outline
                 k.part("Floe", (s, 0.3 + q * 0.05, s * rnd.uniform(0.45, 0.75)), c * cf(q * s * 0.12, 0, q * s * 0.1, 0, q * rnd.uniform(35, 75), 0), tone, "Glacier" if rnd.random() < 0.6 else "Ice", shadow=False, vary=5)
         k = self.kit("Straw", CF())  # dead grass through the snow
-        for i in range(32):
+        for i in range(20):
             x = rnd.uniform(-214, 128)
             z = rnd.uniform(float(shore_z(x)) + 14, float(T.cliff_z(x)) - 3)
             if not self.free(x, z, 0.5, 3.6):
@@ -531,8 +531,8 @@ class World:
         c("Open_3B", (-195.2, 8.6, -47.0), (-189.0, 1.4, -57.5))
         c("Open_4A", (-178, 5.0, -52), (-156, 7.0, -104))
         c("Open_4B", (-174, 2.6, -61), (-157, 7.6, -102))
-        c("BossCam_A", (187, 5.6, 27), (199, 12.5, -20))
-        c("BossCam_B", (188.5, 6.0, 19), (199.5, 11.2, -9))
+        c("BossCam_A", (184, 5.8, 15), (199, 10.0, -7))
+        c("BossCam_B", (190, 5.6, 7), (200, 10.2, -5))
         c("End_1A", (193, 7.4, 9), (199, 5.6, -5))
         c("End_1B", (194.5, 6.6, 6.5), (199, 5.6, -5))
         c("End_2A", (128, 8, -56), (163, 12, -130))
